@@ -109,7 +109,7 @@ Required evaluation endpoint: `POST /api/eval/token`
 - [x] Environment setup
 - [x] Git and GitHub configuration
 - [x] Engineering specifications
-- [ ] Backend initialization
+- [x] Backend foundation (FastAPI app, configuration, health endpoint)
 - [ ] Dataset validation
 - [ ] Database implementation
 - [ ] Authentication
@@ -148,8 +148,37 @@ Results will be populated from actual evaluation runs.
 
 ## Installation
 
-Complete installation instructions will be added after
-the backend and frontend have been initialized and tested.
+### Backend development
+
+Use Python 3.11 or newer. From the project root in Windows Command Prompt,
+activate the existing environment and install the pinned development
+dependencies:
+
+```bat
+.venv\Scripts\activate
+python -m pip install -r backend\requirements-dev.txt
+```
+
+Copy `.env.example` to `.env` if you need to customize local settings. The
+backend foundation does not require database or AI credentials.
+
+Start the API from the project root:
+
+```bat
+python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+The liveness endpoint is available at `http://127.0.0.1:8000/health` and the
+OpenAPI UI at `http://127.0.0.1:8000/docs` in development.
+
+Run checks from the project root:
+
+```bat
+python -m pip check
+python -m ruff check backend
+python -m ruff format --check backend
+python -m pytest backend/tests -v
+```
 
 ## Disclaimer
 

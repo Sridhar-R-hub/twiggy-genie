@@ -1,0 +1,82 @@
+"""Validated environment-backed application settings."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+Environment = Literal["development", "testing", "production"]
+LogLevel = Literal["CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"]
+
+
+class Settings(BaseSettings):
+    """Settings for the backend foundation; external services are optional."""
+
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        env_ignore_empty=True,
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    app_name: str = Field(default="Twiggy Genie", min_length=1, max_length=100)
+    app_version: str = Field(default="0.1.0", pattern=r"^\d+\.\d+\.\d+$")
+    app_env: Environment = "development"
+    app_debug: bool = False
+    host: str = Field(default="127.0.0.1", min_length=1)
+    port: int = Field(default=8000, ge=1, le=65535)
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    log_level: LogLevel = "INFO"
+
+    @field_validator("app_name", "host")
+    @classmethod
+    def strip_required_text(cls, value: str) -> str:
+        """Reject values that become empty after whitespace normalization."""
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("must not be empty")
+        return normalized
+
+    @field_validator("cors_origins")
+    @classmethod
+    def validate_cors_origins(cls, origins: list[str]) -> list[str]:
+        """Require explicit HTTP(S) origins without paths or credentials."""
+        normalized_origins: list[str] = []
+        for origin in origins:
+            value = origin.strip()
+            try:
+                parsed = urlsplit(value)
+                port = parsed.port
+                hostname = parsed.hostname
+            except ValueError as exc:
+                raise ValueError(
+                    "CORS origins must be explicit HTTP(S) origins"
+                ) from exc
+            if (
+                value == "*"
+                or parsed.scheme not in {"http", "https"}
+                or not parsed.netloc
+                or not hostname
+                or any(character.isspace() for character in hostname)
+                or (port is not None and port == 0)
+                or parsed.netloc.endswith(":")
+                or parsed.username is not None
+                or parsed.password is not None
+                or parsed.path not in {"", "/"}
+                or parsed.query
+                or parsed.fragment
+            ):
+                raise ValueError("CORS origins must be explicit HTTP(S) origins")
+            normalized_origins.append(value[:-1] if parsed.path == "/" else value)
+        return normalized_origins
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached application settings loaded from the project environment."""
+    return Settings()
