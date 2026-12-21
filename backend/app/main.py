@@ -14,6 +14,7 @@ from backend.app.api.routes import router as api_router
 from backend.app.core.config import Settings, get_settings
 from backend.app.core.exceptions import ApplicationError
 from backend.app.core.logging import configure_logging
+from backend.app.db.session import DatabaseManager
 
 logger = logging.getLogger(__name__)
 
@@ -24,11 +25,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     configure_logging(app_settings.log_level)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         logger.info("Application starting service=twiggy-genie")
+
+        application.state.db = None
+
         try:
+            if app_settings.database_url is not None:
+                if app_settings.app_env != "testing":
+                    application.state.db = DatabaseManager(app_settings)
+                    logger.info("Database manager initialized")
+
             yield
+
         finally:
+            if application.state.db is not None:
+                application.state.db.dispose()
+                application.state.db = None
+                logger.info("Database connection pool disposed")
+
             logger.info("Application shutting down service=twiggy-genie")
 
     application = FastAPI(

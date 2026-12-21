@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -32,6 +32,14 @@ class Settings(BaseSettings):
     port: int = Field(default=8000, ge=1, le=65535)
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
     log_level: LogLevel = "INFO"
+
+    # Database configuration
+    database_url: SecretStr | None = None
+    database_pool_size: int = Field(default=5, ge=1, le=20)
+    database_max_overflow: int = Field(default=5, ge=0, le=20)
+    database_pool_timeout: int = Field(default=30, ge=1, le=120)
+    database_pool_recycle: int = Field(default=300, ge=60)
+    database_connect_timeout: int = Field(default=15, ge=1, le=60)
 
     @field_validator("app_name", "host")
     @classmethod
