@@ -1,0 +1,53 @@
+# Python virtual environments
+.venv/
+venv/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Frontend dependencies and builds
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Testing artifacts
+playwright-report/
+test-results/
+coverage/
+
+# IDE and extension-generated files
+.vscode/
+.idea/
+.github/modernize/
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
