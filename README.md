@@ -145,6 +145,7 @@ Results will be populated from actual evaluation runs.
 - [Requirements](REQUIREMENTS.md)
 - [Architecture](ARCHITECTURE.md)
 - [Security](SECURITY.md)
+- [Proposed PostgreSQL database design](docs/DATABASE_DESIGN.md) (design only; no database tables or dependencies installed)
 
 ## Installation
 
@@ -179,6 +180,33 @@ python -m ruff check backend
 python -m ruff format --check backend
 python -m pytest backend/tests -v
 ```
+
+### Official dataset inspection (Phase 5.2)
+
+Obtain the official Twiggy Genie dataset from the competition-provided source
+and extract it without renaming or editing its files under
+`data/raw/<release-folder>/`. Dataset assets and generated reports are ignored
+by Git; check redistribution terms before sharing any source data.
+
+From the project root, recursively discover the sole complete dataset bundle,
+validate JSON/CSV consistency, and write local reports:
+
+```bat
+python -m backend.scripts.inspect_dataset
+```
+
+If multiple bundles are present, select one explicitly:
+
+```bat
+python -m backend.scripts.inspect_dataset --dataset-dir data\raw\<release-folder>\<dataset-folder>
+```
+
+Reports are written to `data/reports/dataset_report.json` and
+`data/reports/dataset_report.md`. Critical input or integrity errors produce a
+nonzero exit code; non-blocking anomalies are recorded as warnings. Intent
+classification is descriptive analysis only and does not execute the intents
+as end-to-end evaluations. Suspicious description checks are heuristics, not
+proof of malicious content or complete detection.
 
 ## Disclaimer
 

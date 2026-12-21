@@ -51,3 +51,7 @@ Desktop.ini
 *.db
 *.sqlite
 *.sqlite3
+
+# Private/local competition dataset and generated reports
+/data/raw/
+/data/reports/
