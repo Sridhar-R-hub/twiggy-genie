@@ -266,3 +266,104 @@ test branch and explicit opt-in configuration.
 
 A known non-blocking Starlette TestClient deprecation
 warning remains under observation.
+
+## Dataset Ingestion Engine
+
+Status: Implemented and verified.
+
+The catalog ingestion engine imports the official Twiggy Genie
+competition dataset into PostgreSQL while preserving source IDs,
+financial precision, data integrity and source provenance.
+
+### Implemented capabilities
+
+- Automatic dataset discovery.
+- JSON and CSV schema validation.
+- Exact Decimal-based price validation.
+- Integer paise storage.
+- SHA-256 source fingerprinting.
+- Private dataset snapshots.
+- Duplicate and orphan record detection.
+- Normalized allergen relationships.
+- Transactional bulk ingestion.
+- PostgreSQL advisory transaction locking.
+- Idempotent repeated imports.
+- Database endpoint and schema revision validation.
+- Explicit confirmation before database writes.
+- Read-only catalog verification.
+- Sanitized error reporting.
+- Heuristic prompt injection detection.
+
+### Verified catalog
+
+| Entity | Records |
+|---|---:|
+| Restaurants | 120 |
+| Dishes | 3000 |
+| Allergens | 7 |
+| Dish-allergen relationships | 3133 |
+| Ingestion batches | 1 |
+| Total database records | 6261 |
+
+The dataset also includes 40 evaluation intents reserved for
+future end-to-end agent benchmarking.
+
+### Engineering verification
+
+- Default regression suite: 349 passed.
+- Live PostgreSQL integration tests: 59 previously passed.
+- Exact price validation tests: 16 passed.
+- Ingestion CLI tests: 45 passed.
+- Concurrent repeated ingestion: 3 successful workers.
+- Duplicate records created during repeated imports: 0.
+- Transaction-manager rollback: verified.
+- Main database ingestion and catalog verification: passed.
+- Ruff linting and formatting: passed.
+- Dependency compatibility: passed.
+
+### Dataset commands
+
+Validate without connecting to PostgreSQL:
+
+```bash
+python -m backend.scripts.ingest_dataset --dry-run
+```
+
+Import into the configured test database:
+
+```bash
+python -m backend.scripts.ingest_dataset --target test
+```
+
+Verify the test catalog:
+
+```bash
+python -m backend.scripts.ingest_dataset --target test --verify-only
+```
+
+Import into the configured main database:
+
+```bash
+python -m backend.scripts.ingest_dataset --target main
+```
+
+Verify the main catalog:
+
+```bash
+python -m backend.scripts.ingest_dataset --target main --verify-only
+```
+
+### Known limitations
+
+- Database endpoint configuration is currently environment-specific.
+- Concurrent first-time imports into an empty database have not
+  been independently verified.
+- The dataset contains spice level zero despite the README
+  documenting a range of one to five. Source values are preserved.
+- The Starlette TestClient deprecation warning remains outstanding.
+- Prompt injection detection is heuristic, not a complete security
+  boundary.
+- End-to-end agent evaluation is pending.
+
+Raw competition data, generated reports and local database
+credentials are excluded from Git.
