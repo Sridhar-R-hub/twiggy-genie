@@ -18,6 +18,12 @@ def test_configuration_defaults_are_valid_without_external_services(
         "PORT",
         "CORS_ORIGINS",
         "LOG_LEVEL",
+        "JWT_SECRET_KEY",
+        "JWT_ALGORITHM",
+        "JWT_ISSUER",
+        "JWT_AUDIENCE",
+        "ACCESS_TOKEN_EXPIRE_MINUTES",
+        "EVALUATION_ENDPOINT_ENABLED",
     ):
         monkeypatch.delenv(name, raising=False)
 

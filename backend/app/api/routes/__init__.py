@@ -2,7 +2,15 @@
 
 from fastapi import APIRouter
 
+from backend.app.api.routes.addresses import router as addresses_router
+from backend.app.api.routes.auth import router as auth_router
+from backend.app.api.routes.evaluation import router as evaluation_router
 from backend.app.api.routes.health import router as health_router
+from backend.app.api.routes.profile import router as profile_router
 
 router = APIRouter()
 router.include_router(health_router)
+router.include_router(auth_router)
+router.include_router(profile_router)
+router.include_router(addresses_router)
+router.include_router(evaluation_router)

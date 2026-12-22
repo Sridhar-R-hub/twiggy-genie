@@ -9,11 +9,15 @@ from sqlalchemy.engine import URL, make_url
 from backend.app.core.config import get_settings
 from backend.app.db.base import Base
 from backend.app.models import (
+    Address,
     Allergen,
     Dish,
     DishAllergen,
     IngestionBatch,
+    Profile,
+    ProfileAllergen,
     Restaurant,
+    User,
 )
 
 config = context.config
@@ -26,6 +30,10 @@ if config.config_file_name is not None:
 
 # Explicitly register catalog models for migration discovery.
 CATALOG_MODELS = (
+    User,
+    Profile,
+    ProfileAllergen,
+    Address,
     Allergen,
     Dish,
     DishAllergen,

@@ -41,6 +41,15 @@ class Settings(BaseSettings):
     database_pool_recycle: int = Field(default=300, ge=60)
     database_connect_timeout: int = Field(default=15, ge=1, le=60)
 
+    # Authentication configuration. A key is required and strength-checked only
+    # when a token is issued or verified; no secret is ever generated here.
+    jwt_secret_key: SecretStr | None = None
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    jwt_issuer: str = Field(default="twiggy-genie", min_length=1, max_length=128)
+    jwt_audience: str = Field(default="twiggy-genie-api", min_length=1, max_length=128)
+    access_token_expire_minutes: int = Field(default=60, ge=1, le=1440)
+    evaluation_endpoint_enabled: bool = True
+
     @field_validator("app_name", "host")
     @classmethod
     def strip_required_text(cls, value: str) -> str:
