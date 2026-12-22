@@ -217,3 +217,52 @@ Order delivery is simulated.
 Dietary and allergen checks rely on available dataset
 information and do not guarantee the absence of real-world
 food preparation cross-contamination.
+
+
+## Catalog Database Implementation
+
+The catalog persistence layer is implemented using PostgreSQL,
+SQLAlchemy and Alembic.
+
+### Implemented Tables
+
+- ingestion_batches
+- restaurants
+- dishes
+- allergens
+- dish_allergens
+
+### Engineering Guarantees
+
+- Original dataset identifiers preserved.
+- Monetary values stored as integer paise.
+- Normalized allergen relationships.
+- Database-level integrity constraints.
+- Indexed catalog search fields.
+- Dataset provenance tracking.
+- Transactional schema migrations.
+- Isolated PostgreSQL integration testing.
+- Verified migration downgrade and re-upgrade.
+- Separate application and migration connections.
+
+### Database Verification
+
+| Metric | Result |
+|---|---|
+| Automated tests executed | 148 |
+| Passed tests | 148 |
+| Failed tests | 0 |
+| Live PostgreSQL integration tests | 49/49 |
+| Schema drift detected | None |
+| Migration revision | 0e6e4822aea2 |
+| Main database migration | Successful |
+| Dataset ingestion | Pending |
+
+The test results apply to the implemented foundation
+and catalog database layer, not the complete application.
+
+Live integration tests require an isolated PostgreSQL
+test branch and explicit opt-in configuration.
+
+A known non-blocking Starlette TestClient deprecation
+warning remains under observation.
