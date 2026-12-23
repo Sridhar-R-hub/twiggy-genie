@@ -39,13 +39,13 @@ Phase 6 evidence: profile/address/evaluation-user isolation verified; cart/order
 - [x] Import official restaurant dataset
 - [x] Import official dish dataset
 - [x] Preserve original dataset identifiers
-- [ ] Restaurant search by city
-- [ ] Cuisine filtering
-- [ ] Dietary filtering
-- [ ] Price filtering
-- [ ] Rating filtering
-- [ ] Delivery ETA calculation
-- [ ] Menu retrieval
+- [x] Restaurant search by city
+- [x] Cuisine filtering
+- [x] Dietary filtering
+- [x] Price filtering
+- [x] Rating filtering
+- [x] Delivery ETA calculation
+- [x] Menu retrieval
 - [ ] Cart creation and management
 - [ ] Quantity updates
 - [ ] Item removal
@@ -65,6 +65,8 @@ Acceptance criteria:
 - Delivery ETA includes preparation and travel time.
 - Orders follow valid lifecycle transitions.
 - Invalid transitions are rejected.
+
+Phase 7–8 evidence: authenticated restaurant search, details and menu REST endpoints use the official catalog with typed filtering, bounded pagination, availability metadata and delivery estimates. Guardian filters based on authenticated preferences; SmartRank orders eligible results and provides factual explanations. ETA is modeled, not a live traffic guarantee. Search can exclude closed restaurants, but the order-time closed-restaurant acceptance criterion remains incomplete. Cart/order and lifecycle requirements are still pending.
 
 ### M3 — Authenticated MCP Server (20 points)
 
@@ -168,6 +170,16 @@ Acceptance criteria:
 - Cart changes invalidate previous confirmations.
 - Orders above INR 2000 require additional confirmation.
 
+Phase 7–8 partial evidence (discovery scope only):
+
+- [x] Vegetarian, Jain, eggetarian and nonvegetarian compatibility in protected discovery.
+- [x] Declared allergen exclusions enforced independently of the LLM.
+- [x] Stored dietary/allergen restrictions cannot be weakened by a discovery query.
+- [x] Missing or unknown allergen metadata is not presented as an allergen guarantee.
+- [x] Profile-aware menu and search isolation verified on PostgreSQL.
+
+The M5 checklist above remains open for full transaction and agent enforcement: dietary/allergen checks must also run during cart mutations and immediately before ordering. These tests do not certify real-world food safety or demonstrate prompt-injection resistance in an LLM workflow.
+
 ### M6 — Evaluation Framework (10 points)
 
 - [ ] Minimum 25 end-to-end evaluation intents
@@ -211,7 +223,11 @@ Acceptance criteria:
 
 ### Genie Guardian
 
-Deterministic dietary and allergen enforcement.
+Deterministic dietary and allergen enforcement. Discovery implementation verified; transactional enforcement pending.
+
+### Genie SmartRank
+
+Implemented deterministic adaptive restaurant and dish ranking with quality, affordability and speed components, hard-constraint-first ordering and factual score explanations.
 
 ### Genie Optimizer
 
@@ -220,7 +236,7 @@ budget, delivery ETA, and user preferences.
 
 ### Genie Proof
 
-Explainable recommendation decisions and safety checks.
+Explainable recommendation decisions and safety checks. SmartRank score explanations are implemented; complete agent and order evidence remains planned.
 
 ### Genie Consent
 
@@ -307,3 +323,14 @@ Mark a requirement complete only after implementation
 and verification.
 
 Do not remove requirements without documenting why.
+
+
+## 11. Verified delivery checkpoint — Phases 7 and 8
+
+- Phase 7 local test suite: 996 passed, 94 skipped; 48 SmartRank integration tests included. Separate Guardian live PostgreSQL suite: 15 passed.
+- Read-only SmartRank live verification: 6/6 supported cities; strategy-dependent restaurant ordering and sampled menu ordering observed in 6/6. Catalog fingerprint unchanged.
+- Phase 8 local suite before adding the final live catalog API file: 1045 passed, 94 skipped, including 49 local catalog API tests.
+- Phase 8 separate live catalog API verification: 17/17 passed, with synthetic user records cleaned up and the catalog preserved.
+- OpenAPI and Swagger documentation loaded successfully with testing configuration and no initialized database manager. Ruff lint and format checks passed.
+- No end-to-end agent/MCP evaluation metrics have been collected. Passing backend tests do not establish an official competition score.
+- Phase 9 scope: persistent carts and transactionally safe cart modifications. Remaining mandatory requirements and acceptance criteria above continue to apply.

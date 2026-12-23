@@ -12,7 +12,9 @@ Built for the India AI Open — Round 2 AI Engineer Build.
 
 Under active development.
 
-Backend foundation, catalog ingestion, and authentication are implemented and verified. Commerce, MCP, agent, frontend and end-to-end evaluation remain pending.
+Backend foundation, dataset ingestion, authentication, intelligent catalog discovery, Guardian discovery safety and SmartRank are implemented and verified. Authenticated restaurant and menu REST APIs are implemented and tested against the isolated PostgreSQL branch (Phase 8).
+
+Persistent carts, order transactions, the MCP server, conversational agent, frontend, end-to-end evaluation and deployment remain pending.
 
 ## The Problem
 
@@ -33,13 +35,14 @@ transaction confirmation, and explainable meal optimization.
 The AI understands the request.
 The backend enforces the rules.
 
-## Planned Competitive Differentiators
+## Competitive Differentiators
 
 | Feature | Purpose |
 |---|---|
-| Genie Guardian | Deterministic dietary and allergen enforcement |
-| Genie Optimizer | Budget and preference-aware meal optimization |
-| Genie Proof | Explainable recommendations |
+| Genie Guardian | Implemented for discovery: deterministic dietary and allergen enforcement; cart/order enforcement pending |
+| Genie SmartRank | Implemented: adaptive ranking with explainable quality, affordability and speed scores |
+| Genie Optimizer | Planned: budget and preference-aware multi-item meal optimization |
+| Genie Proof | Ranking explanations implemented; complete order/agent evidence planned |
 | Genie Consent | Secure transaction confirmation |
 | Genie Firewall | Prompt injection resistance |
 | Genie Benchmark | Reproducible evaluation metrics |
@@ -111,13 +114,19 @@ Required evaluation endpoint: `POST /api/eval/token`
 - [x] Dataset validation
 - [x] Database implementation
 - [x] Authentication
-- [ ] Commerce services
-- [ ] Safety engine
+- [x] Catalog discovery services, geospatial estimates and availability (Phase 7)
+- [x] Guardian dietary and allergen enforcement for discovery (Phase 7)
+- [x] Adaptive SmartRank and explainable ranking (Phase 7)
+- [x] Authenticated catalog REST API (Phase 8)
+- [ ] Persistent cart management and safety revalidation (Phase 9)
+- [ ] Order preview, confirmation, placement and simulation
+- [ ] Complete transaction safety engine
 - [ ] MCP server
 - [ ] Genie conversational agent
 - [ ] Frontend
 - [ ] Evaluation framework
-- [ ] Security testing
+- [x] Authentication and catalog discovery security tests
+- [ ] Full transaction, MCP and agent security testing
 - [ ] Bonus features
 - [ ] Deployment
 
@@ -160,6 +169,8 @@ python -m pip install -r backend\requirements-dev.txt
 
 Copy `.env.example` to `.env` if you need to customize local settings. The
 backend foundation does not require database or AI credentials.
+Authenticated catalog operations require a configured PostgreSQL database,
+a migrated and imported catalog, and a valid JWT signing configuration.
 
 Start the API from the project root:
 
@@ -210,7 +221,7 @@ proof of malicious content or complete detection.
 
 This is a competition project.
 
-Order delivery is simulated.
+Order delivery will be simulated once the planned order lifecycle is implemented.
 
 Dietary and allergen checks rely on available dataset
 information and do not guarantee the absence of real-world
@@ -415,4 +426,123 @@ Read-only main verification: `python -m backend.scripts.verify_auth_main`. Do no
 
 ### Outstanding work
 
-Public signup/login/evaluation rate limits, deployment security, older migration-script compatibility, and successful authenticated requests against main remain unverified or pending. Cart/order isolation and MCP authorization are not implemented. These test results are not end-to-end competition evaluation results.
+Public signup/login/evaluation rate limits, deployment security, older migration-script compatibility, and successful authenticated requests against main remain unverified or pending. Cart/order isolation and MCP authorization are not implemented. These Phase 6 test results are not end-to-end competition evaluation results.
+
+
+## Intelligent Catalog Discovery (Phase 7)
+
+The shared catalog services implement:
+
+- Restaurant discovery and menu retrieval from original dataset IDs.
+- City, cuisine, text, dietary, allergen, price, rating, spice and preparation-time filters; restaurant distance and price-band filters.
+- Effective restaurant availability using catalog status and Indian local operating hours, including overnight hours.
+- Delivery estimates based on preparation time and estimated travel time; address coordinates when available, otherwise a labeled city-center approximation. These are not live traffic or delivery promises.
+- Genie Guardian: authenticated stored dietary preferences and allergen exclusions cannot be weakened by a discovery query. Additional exclusions and stricter dietary requests are supported. Unknown allergen metadata does not establish safety.
+- Genie SmartRank: eligibility filters run before scoring; ordering runs before pagination. Ranking explanations report the actual strategy, component scores, weights, factual reasons and version.
+
+### SmartRank strategies (version 1.0.0)
+
+| Strategy | Quality | Affordability | Speed |
+|---|---:|---:|---:|
+| Legacy | 50% | 25% | 25% |
+| Balanced | 40% | 30% | 30% |
+| Budget | 20% | 65% | 15% |
+| Express | 20% | 15% | 65% |
+| Quality | 70% | 15% | 15% |
+
+Auto selects budget for a maximum item price of INR 200 or less, express for a maximum ETA of 30 minutes or less, and balanced when both or neither condition applies. Explicit ranking modes override auto. Explicit sorts override recommendation ranking. Restaurant minimum matching price and fastest matching ETA are separate aggregates, not necessarily from the same dish. Scores express ranking preferences, not probabilities or safety certifications.
+
+### Verification
+
+- Phase 7 local suite: 996 passed, 94 intentionally skipped; 48 SmartRank integration cases passed within the local suite.
+- Guardian live PostgreSQL tests: 15 passed on the isolated authentication branch.
+- Read-only SmartRank verification: six supported cities (Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, Pune), all six requested strategy choices, sampled menus and adaptive constraints. Mode-dependent restaurant and sampled-menu ordering observed in all six cities. Catalog fingerprint unchanged; all authentication tables empty afterward.
+- A zero-result query is valid when combined constraints cannot be satisfied; the service does not relax them to produce a recommendation.
+
+Run from the project root with the isolated authentication test configuration in place:
+
+```bat
+python -m backend.scripts.verify_smartrank_live
+```
+
+This verifier reads the approved test database, not main; it does not migrate, ingest or create users. It is a catalog verification, not an end-to-end AI evaluation.
+
+## Authenticated Catalog API (Phase 8)
+
+All discovery routes require a valid bearer token resolving to an active user. They reuse the protected catalog services, not a separate unfiltered implementation.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/restaurants` | Filtered, ranked, paginated restaurant discovery |
+| GET | `/api/restaurants/search` | Compatibility alias (hidden from OpenAPI) |
+| GET | `/api/restaurants/{restaurant_id}` | Restaurant details and protected menu aggregates |
+| GET | `/api/restaurants/{restaurant_id}/menu` | Filtered, ranked, paginated menu |
+
+### Location and filters
+
+An explicitly selected address must belong to the authenticated user; an explicitly supplied city must agree with that address. Otherwise use a compatible default address, the requested city, or the stored profile city. A different-city default address is not used for coordinates. Missing coordinates fall back to a labeled city-center estimate. Raw coordinates and arbitrary user IDs are not accepted in discovery queries.
+
+Common search/menu options include `diet`, `exclude_allergens`, `min_price_paise`, `max_price_paise`, `min_dish_rating`, `max_eta_minutes`, `ranking_mode`, `sort_by`, `limit` and `offset`. Search also supports `city`, `cuisine`, `min_restaurant_rating`, `max_distance_km`, `max_price_band` and `open_only` (true by default). Menu and detail requests can select a city or owned `address_id`. Monetary query values use integer paise (INR 200 = 20000 paise).
+
+Example HTTP requests (use Swagger or an HTTP client, not the Windows command prompt):
+
+```http
+GET /api/restaurants?city=Bengaluru&max_price_paise=20000&ranking_mode=auto&limit=10
+Authorization: Bearer <token>
+```
+
+```http
+GET /api/restaurants/R031/menu?city=Bengaluru&sort_by=price_asc
+Authorization: Bearer <token>
+```
+
+Use a restaurant ID from an eligible search result in the selected city; R031 appeared in the Bengaluru live verification; use the ID returned by your own current search instead of assuming continued eligibility.
+
+The detail route returns allowlisted restaurant information and aggregates across all pages of the protected menu (including zero eligible dishes). It is not an order approval. Invalid requests use the existing structured error envelope; missing/foreign addresses share a not-found response. Closed restaurants can be viewed, but ordering is not implemented yet.
+
+### Verification checkpoint
+
+| Check | Result |
+|---|---|
+| Phase 8 catalog API local tests | 49 passed |
+| Complete local suite before the new live catalog API file | 1045 passed, 94 skipped |
+| New live PostgreSQL catalog API suite | 17 passed in 32.12 seconds |
+| Ruff lint and formatting | Passed; all 114 Python files already formatted |
+| Catalog integrity after live tests | 6261 records, manifest matched; catalog fingerprint invariant |
+| Isolated authentication tables after test cleanup | Zero users, profiles, addresses and profile-allergen rows |
+| Swagger and OpenAPI smoke test (testing settings, no DB) | HTTP 200 for both endpoints |
+
+The local suite and live verification are separate runs. The known Starlette/httpx deprecation warning remains non-blocking. No new schema migration was introduced in Phases 7 or 8. Authenticated catalog reads have not been exercised against main; no main writes were needed for these phases.
+
+Run the local suite with live tests disabled:
+
+```bat
+set RUN_POSTGRES_INTEGRATION=0
+set RUN_AUTH_POSTGRES_INTEGRATION=0
+python -m pytest backend/tests -q -rN --tb=short
+```
+
+Run the live catalog API tests only against the approved isolated branch using `.env.auth-test`:
+
+```bat
+python -m backend.scripts.verify_auth_database
+set RUN_POSTGRES_INTEGRATION=0
+set RUN_AUTH_POSTGRES_INTEGRATION=1
+python -m pytest backend/tests/auth_integration/test_catalog_api_live.py -v --tb=short
+set RUN_AUTH_POSTGRES_INTEGRATION=0
+python -m backend.scripts.verify_auth_database
+```
+
+The live test fixture requires empty authentication tables and verifies cleanup and the catalog fingerprint. Do not redirect it to main. The tests use synthetic accounts and stored preferences, and verify address ownership, hard constraints, cross-city coordinate isolation, strategy behavior, pagination and resource errors.
+
+For a documentation-only Swagger smoke test without initializing a database manager:
+
+```bat
+python -c "from backend.app.core.config import Settings; from backend.app.main import create_app; import uvicorn; uvicorn.run(create_app(Settings(_env_file=None,app_env='testing')),host='127.0.0.1',port=8000)"
+```
+
+Open `http://127.0.0.1:8000/docs` or `http://127.0.0.1:8000/openapi.json`. Stop with Ctrl+C. Authenticated catalog requests require a real configured database and token; this smoke test validates documentation only.
+
+## Next Milestone: Phase 9 — Intelligent Cart
+
+Planned: persistent owner-scoped carts, item and quantity management, server-authoritative integer-paise totals, Guardian revalidation, availability checks, transactional concurrency and cart versioning. Cart correctness is a prerequisite for order preview and confirmation. No cart or order endpoint is claimed implemented by Phase 8.

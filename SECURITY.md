@@ -77,6 +77,8 @@ and immediately before order placement.
 
 Do not permit LLM instructions to bypass safety policies.
 
+Current discovery enforcement (Phases 7–8): authenticated stored dietary preferences and excluded allergens form mandatory effective filters in restaurant discovery and menus. Queries can add restrictions or choose a compatible stricter diet, but cannot remove stored restrictions. Protected menu results are checked again before returning. Unknown allergen information is not a guarantee of safety. Availability and ETA influence discovery, not authorization to order. Cart and order revalidation are still required.
+
 Clearly distinguish dataset-based allergen checks
 from real-world cross-contamination guarantees.
 
@@ -242,10 +244,33 @@ Use an appropriate private reporting channel.
 
 This document defines implemented and planned security controls.
 
-Phase 6 verified Argon2id, JWT signature/expiry/issuer/audience checks, inactive-user rejection, profile and address ownership, isolated evaluation accounts, transactional profile updates and default-address uniqueness. Cross-user cart/order checks remain pending. Local environment files are Git-ignored; this is not a comprehensive repository secret audit. Public endpoint rate limiting, least-privilege deployment roles, request limits and HTTPS deployment remain pending. The evaluation token is an ordinary user access token, not an administrative token. No MCP authorization or food safety enforcement is claimed yet.
+Phase 6 verified Argon2id, JWT signature/expiry/issuer/audience checks, inactive-user rejection, profile and address ownership, isolated evaluation accounts, transactional profile updates and default-address uniqueness. Cross-user cart/order checks remain pending. Local environment files are Git-ignored; this is not a comprehensive repository secret audit. Public endpoint rate limiting, least-privilege deployment roles, request limits and HTTPS deployment remain pending. The evaluation token is an ordinary user access token, not an administrative token. No MCP authorization is claimed yet. Phase 7–8 implement food safety enforcement for catalog discovery, not cart/order execution.
 
 Controls must not be described as implemented or
 verified until the corresponding code and tests exist.
 
 The official competition brief remains the source
 of truth for mandatory requirements.
+
+
+## 16. Catalog discovery security verification (Phases 7–8)
+
+| Verified control | Scope |
+|---|---|
+| Active-user bearer authentication | Search, search alias, details and menu |
+| Owner-scoped delivery address lookup | Foreign and nonexistent addresses return the same not-found response |
+| Location isolation | An address in another city cannot provide coordinates for the requested city |
+| Guardian effective dietary/allergen restrictions | Protected search and menu; query overrides cannot weaken saved preferences |
+| Hard constraints before ranking | Ranking mode and explicit sort cannot relax eligibility filters |
+| Typed request validation | Unexpected query fields and malformed filters are rejected |
+| Allowlisted output and safe errors | Restaurant/menu DTOs and shared structured error envelope |
+| Catalog integrity | Read-only SmartRank verification plus isolated PostgreSQL API tests verified unchanged catalog fingerprint |
+| Synthetic test cleanup | No authentication records remain on the isolated branch after verification |
+
+The live Guardian suite passed 15 tests; the live catalog API suite passed 17 tests. Local catalog API tests passed 49 cases. The test suites verify defined discovery behavior and are not a complete security audit. No production account or catalog write was required for Phases 7–8.
+
+Discovery must not accept client-supplied identity, arbitrary raw coordinates or authoritative transaction prices. The client can select an owned address or supported city; a default address from another city is ignored for coordinates. A restaurant detail view or eligible menu item is not proof that an order can be placed. All future cart mutations and ordering must revalidate current restrictions, catalog validity, availability, ownership and server-side pricing.
+
+Food safety results are based on the official dataset's declared properties. Cross-contamination, recipe changes and unrecorded ingredients are not established by the data. Do not represent filtered results as medically guaranteed allergen-free food.
+
+Outstanding controls include full cart/order resource isolation, price manipulation resistance, order confirmation and replay protection, transaction concurrency, prompt injection protection through MCP and the agent, public authentication/evaluation abuse controls, production least-privilege roles, request limits and HTTPS deployment. Public evaluation token creation must remain compatible with legitimate competition evaluation but requires abuse mitigation before broad exposure.

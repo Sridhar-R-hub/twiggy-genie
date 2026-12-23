@@ -266,6 +266,8 @@ DELETE /api/addresses/{address_id}
 Restaurants:
 
 GET /api/restaurants
+GET /api/restaurants/search (compatibility alias)
+GET /api/restaurants/{restaurant_id}
 GET /api/restaurants/{restaurant_id}/menu
 
 Cart:
@@ -302,8 +304,7 @@ MCP:
 
 /mcp
 
-Except for competition-defined endpoints, these API
-paths are proposed internal contracts.
+Authentication, profile, address, evaluation-token, infrastructure and restaurant discovery endpoints above are implemented as of Phase 8. Cart, order, chat and MCP endpoints remain proposed contracts. The restaurant search alias is callable but intentionally hidden from OpenAPI.
 
 ## 6. Agent Decision Workflow
 
@@ -556,7 +557,7 @@ Do not assume free hosting guarantees availability.
 
 The official competition brief is the source of truth.
 
-This document describes implemented foundations and proposed future architecture. The Phase 6 implementation status below takes precedence over preliminary entity sketches.
+This document describes implemented foundations and proposed future architecture. The Phase 6–8 implementation status below takes precedence over preliminary entity and service sketches.
 
 Validate assumptions before implementation.
 
@@ -575,4 +576,80 @@ FastAPI bearer authentication validates JWT claims and loads an active user. Pro
 
 The application uses a pooled SQLAlchemy connection; migrations use a guarded direct connection. PostgreSQL integration tests use a separate isolated branch. The main migration and test downgrade/re-upgrade preserved the catalog fingerprint; Alembic detected no drift. Main smoke tests were non-mutating.
 
-Commerce services, MCP, agent, simulator and frontend remain proposed. Rate limiting and migration utility compatibility with later revisions require further work.
+At the Phase 6 checkpoint, commerce services, MCP, agent, simulator and frontend remained proposed. Sections 18–19 document the subsequent discovery services and API. Rate limiting and migration utility compatibility with later revisions require further work.
+
+
+## 18. Implemented catalog discovery (Phase 7)
+
+The catalog service layer is shared by restaurant search, menu retrieval and future interfaces; MCP is not yet implemented.
+
+```mermaid
+flowchart TD
+    A[Authenticated caller] --> B[Protected discovery]
+    B --> C[Load stored user preferences]
+    C --> D[Guardian effective filters]
+    D --> E[Catalog repository]
+    E --> F[PostgreSQL catalog]
+    E --> G[Availability and geospatial estimates]
+    G --> H[Hard constraints]
+    H --> I[SmartRank or explicit sort]
+    I --> J[Bounded pagination and typed output]
+```
+
+| Module | Responsibility |
+|---|---|
+| `schemas/catalog.py` | Typed discovery filters, responses, pagination, availability, ETA and ranking explanations |
+| `services/catalog_repository.py` | SQLAlchemy retrieval of real catalog records and filter predicates |
+| `services/availability.py` | Catalog availability and Indian local operating hours, including overnight windows |
+| `services/geospatial.py` | Validated delivery location, distance and estimated travel time |
+| `services/restaurant_search.py` | Restaurant matching, aggregates, constraints, sorting and pagination |
+| `services/menu.py` | Menu matching, constraints, sorting and pagination |
+| `services/user_preferences.py` | Authenticated stored preferences |
+| `guardrails/food_safety.py` | Effective dietary and allergen compatibility rules |
+| `services/protected_discovery.py` | Shared user-aware protected search and menu entry points |
+| `services/ranking.py` | Deterministic SmartRank strategy, weights, scores and explanations |
+
+### Discovery invariants
+
+- Stored diet and allergen exclusions are authoritative for discovery. An explicit query may narrow the eligible set, not weaken the stored restrictions. Profile updates are separate authenticated operations.
+- SQL predicates select eligible dishes before restaurant aggregation. Protected menu responses are additionally checked against effective food restrictions.
+- Hard constraints are evaluated before ranking and pagination. Constraints yielding no matches are not silently relaxed.
+- Availability considers the catalog's availability flag and validated operating hours. Invalid operating hours are not treated as open.
+- Travel time is an estimate based on geographical distance and model assumptions, not a live routing or traffic service. ETA combines preparation and estimated travel time. The response labels address-based versus city-center location sources.
+- Integer paise is the monetary representation. No changes to official pricing or dish/restaurant IDs are required.
+
+### SmartRank
+
+SmartRank version 1.0.0 combines normalized rating, affordability and speed with immutable Decimal weights. Rating is normalized by 5, affordability by the ratio of a 10000-paise reference to that reference plus the price, and speed by the ratio of a 30-minute reference to that reference plus estimated minutes. Absent price or ETA contributes zero to that component (dish ranking can use preparation time when delivery ETA is absent).
+
+The weights (quality, affordability, speed) are legacy (0.50, 0.25, 0.25), balanced (0.40, 0.30, 0.30), budget (0.20, 0.65, 0.15), express (0.20, 0.15, 0.65), and quality (0.70, 0.15, 0.15). Auto chooses budget at a maximum price of 20000 paise or less, express at maximum ETA of 30 minutes or less, balanced for both or neither. Explicit sorts take precedence and omit ranking explanations.
+
+Recommended restaurant ordering prioritizes open restaurants, then full-precision score, rating and stable ID tie-breaking. Display scores are rounded to two decimal places on a 100-point scale; ordering uses the unrounded score. Ranking exposes component scores, weights, version and factual reasons. Restaurant minimum matching dish price and fastest matching dish delivery estimate may describe different dishes. This is item ranking, not combinatorial meal optimization, order eligibility or a food safety guarantee.
+
+Phase 7 introduced no database revision. Isolated read-only live verification covered six cities, every requested strategy, sampled menus and adaptive constraints; the catalog fingerprint was unchanged.
+
+## 19. Implemented authenticated catalog HTTP interface (Phase 8)
+
+```mermaid
+flowchart TD
+    A[REST request] --> B[Bearer identity and typed query]
+    B --> C[Owner-scoped location resolution]
+    C --> D[Protected discovery services]
+    D --> E[Guardian and catalog repository]
+    E --> F[Availability, ETA and SmartRank]
+    F --> G[Typed paginated results or details]
+```
+
+Implemented in `api/catalog_location.py`, `api/routes/catalog.py`, `schemas/catalog_api.py` and the central router registration. Existing FastAPI authentication resolves an active user and request-scoped database session. Arbitrary caller-supplied identity or raw coordinate query fields are forbidden.
+
+Location precedence: explicitly selected owned address; otherwise matching default address (or default address when no city is selected); otherwise explicit supported city; otherwise profile city. An explicit city inconsistent with an explicitly selected address is rejected. A default address in another city cannot supply coordinates for the requested city. Missing address coordinates use the city's labeled approximate center.
+
+The canonical GET search endpoint and menu endpoint preserve schema validation, effective filters and ranking strategy from the service layer. Search alias is registered before the dynamic restaurant route. Details use allowlisted restaurant metadata and the complete protected menu across bounded pages, at one evaluation time with deterministic sorting. They reject inconsistent pagination and return matching dish count, minimum matching price and fastest matching ETA. Zero matching dishes is a valid details response. Detail aggregation does not imply restaurant recommendation or permission to order.
+
+Expected domain errors map to structured HTTP responses: invalid authentication (401); missing or foreign address and unknown restaurant (404); required profile (409); invalid request, unsupported location or city mismatch (422); unavailable or unverifiable discovery (503). Unexpected exceptions retain the shared safe error envelope (500).
+
+Phase 8 introduced no storage changes. Local API tests and 17 live PostgreSQL API cases verified authentication, owned addresses, location precedence, constraints, ranking, pagination, isolation and not-found behavior. Synthetic-account tests ran only on the approved isolated branch and verified cleanup and catalog fingerprint stability. The documentation-only Swagger smoke test did not initialize a database.
+
+## 20. Planned Phase 9 boundary
+
+Persistent carts will reuse the authenticated user context, catalog repository, Guardian and availability services. Design and verify owner-scoped cart storage, integer-paise pricing, quantities, item uniqueness, versioning, transactional updates and concurrency before implementing order preview or placement. Discovery results must never be accepted as authorization or authoritative client-side order totals. Cart, order, MCP and conversational workflows remain unimplemented at this checkpoint.
