@@ -54,7 +54,7 @@ Responsibilities:
 
 PostgreSQL.
 
-Neon is the proposed cloud database provider.
+Neon is the implemented cloud PostgreSQL provider.
 
 Use relational constraints, transactions, migrations,
 appropriate indexes, and parameterized queries.
@@ -249,6 +249,7 @@ Authentication:
 
 POST /api/auth/signup
 POST /api/auth/login
+GET /api/auth/me
 
 Profile:
 
@@ -555,8 +556,7 @@ Do not assume free hosting guarantees availability.
 
 The official competition brief is the source of truth.
 
-This document describes proposed architecture,
-not completed functionality.
+This document describes implemented foundations and proposed future architecture. The Phase 6 implementation status below takes precedence over preliminary entity sketches.
 
 Validate assumptions before implementation.
 
@@ -564,3 +564,15 @@ Record significant architecture changes.
 
 Prefer the simplest design that satisfies verified
 functional and nonfunctional requirements.
+
+## 17. Implemented foundation and authentication (Phase 6)
+
+The main PostgreSQL schema is at revision `a6b0f3d9c2e1` (parent `0e6e4822aea2`). Catalog tables: ingestion_batches, restaurants, dishes, allergens, dish_allergens. Authentication tables: users, profiles, profile_allergens, addresses. Alembic maintains its own version table.
+
+Users have UUID identities, normalized unique emails, Argon2id hashes, active/evaluation flags and timestamps. Profiles use user_id as primary key, display_name, diet, city and default_budget_paise. Profile allergens use a normalized association table referencing catalog allergens. Addresses have UUID IDs, owner foreign keys, optional paired coordinates, label and default flag; a partial unique index enforces at most one default per user.
+
+FastAPI bearer authentication validates JWT claims and loads an active user. Profile and address routes scope access by authenticated identity. Profile updates lock the profile row; address mutations lock the user row. Evaluation account creation inserts the user, profile and allergen associations in one transaction with explicit flushes. Evaluation users currently have no automatically generated delivery address.
+
+The application uses a pooled SQLAlchemy connection; migrations use a guarded direct connection. PostgreSQL integration tests use a separate isolated branch. The main migration and test downgrade/re-upgrade preserved the catalog fingerprint; Alembic detected no drift. Main smoke tests were non-mutating.
+
+Commerce services, MCP, agent, simulator and frontend remain proposed. Rate limiting and migration utility compatibility with later revisions require further work.

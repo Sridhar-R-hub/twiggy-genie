@@ -74,7 +74,11 @@ def auth_client() -> Iterator[tuple[TestClient, sessionmaker]]:
             "('tree_nut'), ('egg'), ('shellfish')"
         )
     User.metadata.create_all(engine, tables=tables)
-    session_factory = sessionmaker(bind=engine, expire_on_commit=False)
+    session_factory = sessionmaker(
+        bind=engine,
+        autoflush=False,
+        expire_on_commit=False,
+    )
     settings = Settings(
         _env_file=None,
         app_env="testing",

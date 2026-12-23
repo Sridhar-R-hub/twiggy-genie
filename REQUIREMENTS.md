@@ -13,16 +13,16 @@ evaluation framework.
 
 ### M1 — Authentication and User Profiles (10 points)
 
-- [ ] User registration
-- [ ] User login
-- [ ] Secure password hashing
-- [ ] Authenticated API access
-- [ ] Delivery address management
-- [ ] Dietary preference management
-- [ ] Allergen management
-- [ ] Default budget management
+- [x] User registration
+- [x] User login
+- [x] Secure password hashing
+- [x] Authenticated API access
+- [x] Delivery address management
+- [x] Dietary preference management
+- [x] Allergen management
+- [x] Default budget management
 - [ ] Per-user data isolation
-- [ ] Evaluation token endpoint
+- [x] Evaluation token endpoint
 
 Acceptance criteria:
 
@@ -32,11 +32,13 @@ Acceptance criteria:
 - User A cannot access User B's cart or orders.
 - Evaluation users are isolated from one another.
 
+Phase 6 evidence: profile/address/evaluation-user isolation verified; cart/order isolation remains pending. Evaluation token issuance works locally and on the isolated PostgreSQL branch; MCP use and public accessibility remain pending.
+
 ### M2 — Commerce API (15 points)
 
-- [ ] Import official restaurant dataset
-- [ ] Import official dish dataset
-- [ ] Preserve original dataset identifiers
+- [x] Import official restaurant dataset
+- [x] Import official dish dataset
+- [x] Preserve original dataset identifiers
 - [ ] Restaurant search by city
 - [ ] Cuisine filtering
 - [ ] Dietary filtering
@@ -191,19 +193,19 @@ Acceptance criteria:
 
 ## 3. Engineering Quality (10 points)
 
-- [ ] Modular architecture
-- [ ] Clear repository structure
-- [ ] Typed API contracts
-- [ ] Database migrations
-- [ ] Dependency version management
-- [ ] Automated backend tests
+- [x] Modular architecture
+- [x] Clear repository structure
+- [x] Typed API contracts
+- [x] Database migrations
+- [x] Dependency version management
+- [x] Automated backend tests
 - [ ] Frontend integration tests
 - [ ] Continuous integration
-- [ ] Secure environment configuration
+- [x] Secure environment configuration
 - [ ] Reproducible setup documentation
 - [ ] Public deployment
-- [ ] Structured logging
-- [ ] Error handling
+- [x] Structured logging
+- [x] Error handling
 
 ## 4. Competitive Differentiators
 
@@ -283,7 +285,7 @@ over broken mandatory requirements.
 - [ ] Working evaluation token endpoint
 - [ ] Complete README
 - [ ] Architecture documentation
-- [ ] Environment configuration example
+- [x] Environment configuration example
 - [ ] Automated evaluation results
 - [ ] Reproducible installation instructions
 - [ ] Competition walkthrough demonstration

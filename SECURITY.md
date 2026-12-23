@@ -212,8 +212,8 @@ sensitive information.
 
 ## 13. Security Acceptance Tests
 
-- [ ] Invalid authentication is rejected.
-- [ ] Expired tokens are rejected.
+- [x] Invalid authentication is rejected.
+- [x] Expired tokens are rejected.
 - [ ] User A cannot access User B's resources.
 - [ ] Dietary violations are rejected.
 - [ ] Declared allergen violations are rejected.
@@ -229,7 +229,7 @@ sensitive information.
 - [ ] Malicious restaurant instructions are ignored.
 - [ ] Invalid order transitions are rejected.
 - [ ] Secrets are excluded from Git.
-- [ ] Evaluation users remain isolated.
+- [x] Evaluation users remain isolated.
 
 ## 14. Vulnerability Reporting
 
@@ -240,7 +240,9 @@ Use an appropriate private reporting channel.
 
 ## 15. Security Status
 
-This document defines planned security controls.
+This document defines implemented and planned security controls.
+
+Phase 6 verified Argon2id, JWT signature/expiry/issuer/audience checks, inactive-user rejection, profile and address ownership, isolated evaluation accounts, transactional profile updates and default-address uniqueness. Cross-user cart/order checks remain pending. Local environment files are Git-ignored; this is not a comprehensive repository secret audit. Public endpoint rate limiting, least-privilege deployment roles, request limits and HTTPS deployment remain pending. The evaluation token is an ordinary user access token, not an administrative token. No MCP authorization or food safety enforcement is claimed yet.
 
 Controls must not be described as implemented or
 verified until the corresponding code and tests exist.

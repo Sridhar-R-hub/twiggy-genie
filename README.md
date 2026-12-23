@@ -12,9 +12,7 @@ Built for the India AI Open — Round 2 AI Engineer Build.
 
 Under active development.
 
-Architecture and engineering specifications are being
-established. Application functionality and evaluation
-results will be updated as implementation progresses.
+Backend foundation, catalog ingestion, and authentication are implemented and verified. Commerce, MCP, agent, frontend and end-to-end evaluation remain pending.
 
 ## The Problem
 
@@ -110,9 +108,9 @@ Required evaluation endpoint: `POST /api/eval/token`
 - [x] Git and GitHub configuration
 - [x] Engineering specifications
 - [x] Backend foundation (FastAPI app, configuration, health endpoint)
-- [ ] Dataset validation
-- [ ] Database implementation
-- [ ] Authentication
+- [x] Dataset validation
+- [x] Database implementation
+- [x] Authentication
 - [ ] Commerce services
 - [ ] Safety engine
 - [ ] MCP server
@@ -145,7 +143,7 @@ Results will be populated from actual evaluation runs.
 - [Requirements](REQUIREMENTS.md)
 - [Architecture](ARCHITECTURE.md)
 - [Security](SECURITY.md)
-- [Proposed PostgreSQL database design](docs/DATABASE_DESIGN.md) (design only; no database tables or dependencies installed)
+- [Proposed PostgreSQL database design](docs/DATABASE_DESIGN.md) (design reference; catalog and authentication tables implemented)
 
 ## Installation
 
@@ -245,7 +243,7 @@ SQLAlchemy and Alembic.
 - Verified migration downgrade and re-upgrade.
 - Separate application and migration connections.
 
-### Database Verification
+### Database Verification (historical Phase 5.4 checkpoint)
 
 | Metric | Result |
 |---|---|
@@ -256,7 +254,7 @@ SQLAlchemy and Alembic.
 | Schema drift detected | None |
 | Migration revision | 0e6e4822aea2 |
 | Main database migration | Successful |
-| Dataset ingestion | Pending |
+| Dataset ingestion | Completed in Phase 5.5 |
 
 The test results apply to the implemented foundation
 and catalog database layer, not the complete application.
@@ -323,6 +321,8 @@ future end-to-end agent benchmarking.
 
 ### Dataset commands
 
+**Revision warning:** The database-targeted ingestion commands below are historical Phase 5 commands pinned to catalog revision `0e6e4822aea2`. Do not run them against the migrated main database. Update and test their revision guards before reuse. Dry-run remains independent of the database.
+
 Validate without connecting to PostgreSQL:
 
 ```bash
@@ -367,3 +367,52 @@ python -m backend.scripts.ingest_dataset --target main --verify-only
 
 Raw competition data, generated reports and local database
 credentials are excluded from Git.
+
+## Authentication and User Management (Phase 6)
+
+Implemented: Argon2id password hashing, expiring HS256 JWTs with issuer/audience validation, active-user checks, profile preferences, normalized allergens, address ownership and transactional default-address selection. The evaluation endpoint creates fresh isolated synthetic users.
+
+| Method | Endpoint |
+|---|---|
+| POST | `/api/auth/signup` |
+| POST | `/api/auth/login` |
+| GET | `/api/auth/me` |
+| GET/PATCH | `/api/profile` |
+| GET/POST | `/api/addresses` |
+| PATCH/DELETE | `/api/addresses/{address_id}` |
+| POST | `/api/eval/token` |
+
+Configure `DATABASE_URL` and a private, randomly generated `JWT_SECRET_KEY` (at least 32 UTF-8 bytes) in `.env`. Never commit secrets. Protected routes require `Authorization: Bearer <token>`. The evaluation request accepts diet, allergens, city and optional budget in rupees; its response contains `token`.
+
+### Verification checkpoint
+
+- Default suite: 393 passed, 79 intentionally skipped, one Starlette deprecation warning.
+- Isolated live authentication suite: 20 passed, including concurrency, rollback and ownership checks; rerun after migration restoration in 29.38 seconds.
+- Main revision: `a6b0f3d9c2e1`; nine application tables plus `alembic_version`.
+- Main catalog: 6,261 records; unchanged row fingerprint before and after migration.
+- Alembic detected no schema drift.
+- Main HTTP smoke tests: `/health` and `/ready` returned 200; three private GET routes returned 401.
+- All four authentication tables remained empty after main smoke tests.
+- Ruff and pip check passed.
+
+Run default tests with live flags disabled (Windows CMD):
+
+```bat
+set RUN_AUTH_POSTGRES_INTEGRATION=
+set RUN_POSTGRES_INTEGRATION=
+python -m pytest backend/tests -q
+```
+
+Live authentication tests require the approved isolated branch at the authentication revision, empty authentication tables and `.env.auth-test`. The endpoint guards are environment-specific; expired test branches require deliberate reconfiguration. Never point these tests at main.
+
+```bat
+set RUN_AUTH_POSTGRES_INTEGRATION=1
+python -m pytest backend/tests/auth_integration -v
+set RUN_AUTH_POSTGRES_INTEGRATION=
+```
+
+Read-only main verification: `python -m backend.scripts.verify_auth_main`. Do not rerun the already-applied main migration.
+
+### Outstanding work
+
+Public signup/login/evaluation rate limits, deployment security, older migration-script compatibility, and successful authenticated requests against main remain unverified or pending. Cart/order isolation and MCP authorization are not implemented. These test results are not end-to-end competition evaluation results.
