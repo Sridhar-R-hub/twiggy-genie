@@ -10,7 +10,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
 from backend.app.models import Cart, CartItem, Dish, User
-from backend.scripts.verify_auth_database import CART_REVISION
+from backend.scripts.verify_auth_database import CART_COMPATIBLE_REVISIONS
 
 
 @pytest.fixture
@@ -22,7 +22,7 @@ def cart_connection(auth_test_database) -> Iterator[Connection]:
             revision = connection.execute(
                 text("SELECT version_num FROM public.alembic_version")
             ).scalar_one()
-            if revision != CART_REVISION:
+            if revision not in CART_COMPATIBLE_REVISIONS:
                 pytest.fail("Cart migration must be applied to the isolated branch.")
             yield connection
         finally:

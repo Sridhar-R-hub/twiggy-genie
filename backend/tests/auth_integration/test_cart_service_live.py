@@ -27,7 +27,7 @@ from backend.app.services.cart import (
     set_cart_quantity,
     view_cart,
 )
-from backend.scripts.verify_auth_database import CART_REVISION
+from backend.scripts.verify_auth_database import CART_COMPATIBLE_REVISIONS
 
 NOW = datetime(2026, 12, 23, 13, 30, tzinfo=UTC)
 EMPTY = CartRevision(None, 0)
@@ -48,7 +48,9 @@ def live_cart(auth_test_database):
         revision = session.scalar(
             text("SELECT version_num FROM public.alembic_version")
         )
-        assert revision == CART_REVISION, "Cart revision required on isolated branch."
+        assert revision in CART_COMPATIBLE_REVISIONS, (
+            "Cart revision required on isolated branch."
+        )
         rows = session.execute(
             select(
                 Dish.id,

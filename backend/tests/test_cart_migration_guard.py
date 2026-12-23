@@ -56,10 +56,23 @@ def test_test_main_collision_blocked(monkeypatch):
         guard.approved_url()
 
 
-def test_revision_graph_and_exact_connection():
+def test_revision_graph_and_exact_connection(monkeypatch):
+    # The historical cart wrapper must still bind the exact connection when
+    # used at its original revision, but reject a later project head.
+    graph = Mock()
+    graph.get_current_head.return_value = guard.CART_REVISION
+    graph.get_revision.return_value.down_revision = guard.AUTH_REVISION
+    monkeypatch.setattr(guard.ScriptDirectory, "from_config", Mock(return_value=graph))
     connection = Mock()
     config = guard.migration_config(connection)
     assert config.attributes["connection"] is connection
+
+
+def test_cart_wrapper_rejects_new_order_head():
+    with pytest.raises(
+        guard.CartMigrationGuardError, match="Unexpected local migration head"
+    ):
+        guard.migration_config(Mock())
 
 
 def test_verify_is_read_only(workflow):

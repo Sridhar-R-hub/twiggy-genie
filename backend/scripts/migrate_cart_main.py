@@ -69,10 +69,15 @@ def approved_targets() -> Targets:
 
 
 def parent_metadata() -> MetaData:
-    """Expected authentication-only models; exclude only the additive cart tables."""
+    """Return historical authentication metadata; the cart head gate stays strict."""
     metadata = MetaData(naming_convention=Cart.metadata.naming_convention)
     for table in Cart.metadata.sorted_tables:
-        if table.name not in CART_TABLES:
+        if table.name not in CART_TABLES | {
+            "order_confirmations",
+            "orders",
+            "order_items",
+            "order_events",
+        }:
             table.to_metadata(metadata)
     require(
         set(metadata.tables) == BASE_TABLES - {"alembic_version"},

@@ -244,7 +244,7 @@ Use an appropriate private reporting channel.
 
 This document defines implemented and planned security controls.
 
-Phase 6 verified Argon2id, JWT signature/expiry/issuer/audience checks, inactive-user rejection, profile and address ownership, isolated evaluation accounts, transactional profile updates and default-address uniqueness. Cross-user cart checks were verified subsequently in Phase 9; cross-user order checks remain pending. Local environment files are Git-ignored; this is not a comprehensive repository secret audit. Public endpoint rate limiting, least-privilege deployment roles, request limits and HTTPS deployment remain pending. The evaluation token is an ordinary user access token, not an administrative token. No MCP authorization is claimed yet. Phases 7–8 implement food safety enforcement for catalog discovery. Phase 9 extends Guardian to cart edits and revalidation, not order placement.
+Phase 6 verified Argon2id, JWT signature/expiry/issuer/audience checks, inactive-user rejection, profile and address ownership, isolated evaluation accounts, transactional profile updates and default-address uniqueness. Cross-user cart checks were verified subsequently in Phase 9; Phase 10 subsequently verified local cross-user confirmation/tracking rejection. Local environment files are Git-ignored; this is not a comprehensive repository secret audit. Public endpoint rate limiting, least-privilege deployment roles, request limits and HTTPS deployment remain pending. The evaluation token is an ordinary user access token, not an administrative token. No MCP authorization is claimed yet. Phases 7–8 implement food safety enforcement for catalog discovery. Phase 9 extends Guardian to cart edits and revalidation, not order placement.
 
 Controls must not be described as implemented or
 verified until the corresponding code and tests exist.
@@ -269,11 +269,11 @@ of truth for mandatory requirements.
 
 The live Guardian suite passed 15 tests; the live catalog API suite passed 17 tests. Local catalog API tests passed 49 cases. The test suites verify defined discovery behavior and are not a complete security audit. No production account or catalog write was required for Phases 7–8.
 
-Discovery must not accept client-supplied identity, arbitrary raw coordinates or authoritative transaction prices. The client can select an owned address or supported city; a default address from another city is ignored for coordinates. A restaurant detail view or eligible menu item is not proof that an order can be placed. The Phase 9 cart service revalidates current restrictions, catalog validity, availability, ownership and server-side pricing for additions/increases and whole-cart assessment. Future ordering must independently revalidate these facts before placement.
+Discovery must not accept client-supplied identity, arbitrary raw coordinates or authoritative transaction prices. The client can select an owned address or supported city; a default address from another city is ignored for coordinates. A restaurant detail view or eligible menu item is not proof that an order can be placed. The Phase 9 cart service revalidates current restrictions, catalog validity, availability, ownership and server-side pricing for additions/increases and whole-cart assessment. Phase 10 order preview and checkout independently revalidate these facts.
 
 Food safety results are based on the official dataset's declared properties. Cross-contamination, recipe changes and unrecorded ingredients are not established by the data. Do not represent filtered results as medically guaranteed allergen-free food.
 
-Outstanding controls include order resource isolation, final order-price manipulation resistance, order confirmation and replay protection, order transaction concurrency, prompt injection protection through MCP and the agent, public authentication/evaluation abuse controls, production least-privilege roles, request limits and HTTPS deployment. Public evaluation token creation must remain compatible with legitimate competition evaluation but requires abuse mitigation before broad exposure.
+Phase 10 adds tested order resource isolation, final-price binding, confirmation/replay protection and transactional checkout concurrency. Outstanding controls include prompt injection protection through MCP and the agent, public authentication/evaluation abuse controls, production least-privilege roles, request limits and HTTPS deployment. Public evaluation token creation must remain compatible with legitimate competition evaluation but requires abuse mitigation before broad exposure.
 
 
 ## 17. Cart service security verification (Phase 9)
@@ -306,3 +306,26 @@ authenticated user-bound expiring single-use confirmation, atomic replay
 resistance and valid lifecycle transitions. Public abuse controls, production
 least-privilege deployment, MCP/agent authorization and prompt injection
 defenses remain outstanding.
+
+
+## Phase 10 — verified backend order controls
+
+Order routes derive ownership from the verified principal. Preview is not
+consent. The quote binds current owned cart, safety context, final price and
+destination. Placement rechecks these inputs and expiry while holding locks.
+Normal approval requires direct password reauthentication of the exact
+quote; higher-value orders require a separate extra approval. The dedicated
+approval endpoint and password must not be exposed as MCP tools. Evaluation
+acknowledgement is allowed only for synthetic accounts when separately
+enabled, is off by default, and is not human proof. All orders are simulated.
+
+Order creation, confirmation consumption, immutable snapshots, initial event,
+and cart closure are transactional. Owner-scoped idempotency and uniqueness
+protect against duplicate orders. Cancellation and later simulated events
+are serialized by owner/order locks. The API does not expose other users'
+orders and avoids returning internal quote payloads or passwords. It does
+return the owner's historical delivery address; external agents should
+receive a separately redacted view. SQL checks alone do not guarantee
+business semantics against direct SQL modifications. Rate limiting,
+deployment roles, retention, HTTPS, agent authorization and prompt-injection
+defenses are still outstanding. The developer's 99 focused tests, 1,366-test local regression and 90-case isolated PostgreSQL regression passed. The live tests verified concurrent idempotent checkout and rejection of distinct retry keys for a consumed confirmation. Main and isolated schemas were verified at the order revision after migration. These results are not a broad security audit or proof of positive authenticated order requests on main.

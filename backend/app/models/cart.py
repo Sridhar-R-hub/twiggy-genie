@@ -26,6 +26,7 @@ class Cart(Base):
 
     __tablename__ = "carts"
     __table_args__ = (
+        UniqueConstraint("id", "user_id", name="uq_carts_id_user_id"),
         CheckConstraint(
             "status IN ('active', 'checked_out', 'abandoned')", name="valid_status"
         ),

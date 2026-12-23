@@ -1,5 +1,7 @@
 """Authenticated profile preferences and normalized allergen management."""
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -130,6 +132,8 @@ def update_profile(
                 for allergen_id in sorted(requested)
             )
 
+        if fields:
+            profile.updated_at = datetime.now(UTC)
         session.flush()
 
         response = _profile_response(session, profile)

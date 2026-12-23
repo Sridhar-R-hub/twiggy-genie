@@ -281,6 +281,7 @@ POST /api/cart/revalidate (merchandise-only assessment; no order or consent)
 Orders:
 
 POST /api/orders/preview
+POST /api/orders/approve (direct user approval; not an MCP tool)
 POST /api/orders
 GET /api/orders
 GET /api/orders/{order_id}
@@ -305,7 +306,7 @@ MCP:
 
 /mcp
 
-Authentication, profile, address, evaluation-token, infrastructure, restaurant discovery and cart endpoints above are implemented as of Phase 9. Order, chat and MCP endpoints remain proposed contracts. The restaurant search alias is callable but intentionally hidden from OpenAPI.
+Authentication, profile, address, evaluation-token, infrastructure, restaurant discovery, cart and order endpoints above are implemented through Phase 10. Chat and MCP endpoints remain proposed contracts. The restaurant search alias is callable but intentionally hidden from OpenAPI.
 
 ## 6. Agent Decision Workflow
 
@@ -675,4 +676,22 @@ pricing, delivery destination and availability, bind them with the exact
 cart snapshot/version and authenticated identity, require explicit expiring
 single-use confirmation, then consume confirmation and create order/history
 atomically. The current cart snapshot is not consent or a final payable price.
-Order, MCP and conversational workflows remain unimplemented.
+Phase 10 implements the backend order workflow described below; MCP and
+conversational workflows remain separate milestones.
+
+## Phase 10 — Order Engine implementation
+
+FastAPI order routes delegate to the shared transactional order service.
+Preview binds cart revision, canonical quote digest, destination, final
+integer-paise totals and safety context to an expiring confirmation.
+Direct password reauthentication approves regular-user quotes; the separately
+enabled synthetic evaluation mode acknowledges simulated consent. An
+additional approval is required above the INR 2,000 threshold. Placement
+locks owner/profile, active cart, confirmation and catalog rows, rechecks
+Guardian, exact pricing and expiry, then consumes the confirmation, flushes
+it, inserts snapshots and the initial event, and closes the cart in one
+transaction. Order and confirmation uniqueness plus owner-scoped retry keys
+prevent duplicate placement. Tracking/list reads advance persistent
+simulated events; cancellation is allowed before preparation. No real payment
+or dispatch occurs. See [order design](docs/ORDER_DESIGN.md) and
+[final check](docs/PHASE10_FINAL_CHECK.md). The developer reported 1,366 local regression passes and 90 isolated PostgreSQL passes. Both databases were migrated and read-only verified at c8f5a3d20b71 with 16 tables, unchanged catalog fingerprint and no schema drift. Main server startup succeeded; HTTP readiness and Git checkpoint remain separate checks.

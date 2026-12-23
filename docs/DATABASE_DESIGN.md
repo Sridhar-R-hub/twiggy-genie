@@ -1,6 +1,6 @@
 # Proposed PostgreSQL Database Design
 
-**Status:** historical Phase 5.2 design proposal. It does not create database objects or represent the exact current schema. Catalog, authentication and versioned cart persistence are now implemented through Phase 9, with main and isolated PostgreSQL at revision `b7e4f2a19c60`. See [Cart design and verified checkpoints](CART_DESIGN.md) for the actual cart contract. Order and later tables below remain proposals.
+**Status:** historical Phase 5.2 design proposal. It does not create database objects or represent the exact current schema. Catalog, authentication, cart and order persistence are implemented through Phase 10. Main and isolated PostgreSQL are verified at revision `c8f5a3d20b71` with 16 tables. See [Cart design](CART_DESIGN.md) and [Order design](ORDER_DESIGN.md) for the actual contracts. Earlier proposed column names and later conversation/evaluation tables are not exact current schema.
 
 ## Evidence versus proposal
 
@@ -154,3 +154,18 @@ All user-owned child rows carry or are joined through a user-owned parent; servi
 9. Add measured indexes, migration review, backup/restore and deployment TLS/least-privilege checks.
 
 No step above has been executed in this Phase 5.2 work.
+
+
+## Phase 10 actual schema
+
+The additive revision c8f5a3d20b71 introduces order_confirmations, orders,
+order_items and order_events, plus uq_carts_id_user_id for composite cart
+ownership. Confirmations store server-generated JSONB quote snapshots and
+32-byte SHA-256 hashes. Orders bind owner/cart/version/amount/hash and
+consumption timestamp to the confirmation via a composite FK, with unique
+cart, confirmation and (user, idempotency_key) constraints. Order items
+retain textual catalog IDs and snapshot names/prices/dietary metadata;
+events have a unique order/sequence pair and allowed transition checks.
+The schema uses restrictive history FKs. See [actual order design](ORDER_DESIGN.md)
+for details replacing the earlier proposed column names and order lifecycle.
+The developer verified both live upgrades and committed state at this revision, including unchanged catalog fingerprint and counts, empty order tables, and no schema drift.

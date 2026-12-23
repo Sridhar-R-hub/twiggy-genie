@@ -16,7 +16,10 @@ CATALOG_REVISION = "0e6e4822aea2"
 AUTH_REVISION = "a6b0f3d9c2e1"
 CART_REVISION = "b7e4f2a19c60"
 CART_TABLES = {"carts", "cart_items"}
-AUTH_COMPATIBLE_REVISIONS = {AUTH_REVISION, CART_REVISION}
+ORDER_REVISION = "c8f5a3d20b71"
+ORDER_TABLES = {"order_confirmations", "orders", "order_items", "order_events"}
+CART_COMPATIBLE_REVISIONS = {CART_REVISION, ORDER_REVISION}
+AUTH_COMPATIBLE_REVISIONS = {AUTH_REVISION, *CART_COMPATIBLE_REVISIONS}
 
 EXPECTED_MANIFEST = "157292f96b333a5c7e8950b25408090bb2c6845dd32eba6281ee2a170690eb7f"
 
@@ -132,8 +135,10 @@ def verify_database() -> None:
 
         if revision in AUTH_COMPATIBLE_REVISIONS:
             expected_tables |= AUTH_TABLES
-        if revision == CART_REVISION:
+        if revision in CART_COMPATIBLE_REVISIONS:
             expected_tables |= CART_TABLES
+        if revision == ORDER_REVISION:
+            expected_tables |= ORDER_TABLES
 
         if tables != expected_tables:
             raise RuntimeError("Unexpected database tables.")
@@ -191,7 +196,7 @@ def verify_database() -> None:
                 count = connection.execute(query).fetchone()[0]
                 print(f"[PASS] {table}: {count}")
 
-        if revision == CART_REVISION:
+        if revision in CART_COMPATIBLE_REVISIONS:
             print("\n--- Cart tables ---")
             for table in sorted(CART_TABLES):
                 query = psycopg.sql.SQL("SELECT COUNT(*) FROM {}").format(
@@ -199,6 +204,14 @@ def verify_database() -> None:
                 )
                 count = connection.execute(query).fetchone()[0]
                 print(f"[PASS] {table}: {count}")
+
+        if revision == ORDER_REVISION:
+            print("\n--- Order tables ---")
+            for table in sorted(ORDER_TABLES):
+                query = psycopg.sql.SQL("SELECT COUNT(*) FROM {}").format(
+                    psycopg.sql.Identifier("public", table)
+                )
+                print(f"[PASS] {table}: {connection.execute(query).fetchone()[0]}")
 
         print("\n[SUCCESS] Database verification completed.")
 

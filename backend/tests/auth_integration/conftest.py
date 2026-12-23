@@ -15,6 +15,10 @@ from backend.app.models import (
     Address,
     Cart,
     CartItem,
+    Order,
+    OrderConfirmation,
+    OrderEvent,
+    OrderItem,
     Profile,
     ProfileAllergen,
     User,
@@ -25,7 +29,8 @@ from backend.scripts.migrate_auth_test import (
 )
 from backend.scripts.verify_auth_database import (
     AUTH_COMPATIBLE_REVISIONS,
-    CART_REVISION,
+    CART_COMPATIBLE_REVISIONS,
+    ORDER_REVISION,
     get_test_database_url,
     verify_database,
 )
@@ -50,8 +55,10 @@ def auth_test_database() -> Iterator[DatabaseManager]:
         )
 
     models = (User, Profile, Address, ProfileAllergen)
-    if revision == CART_REVISION:
+    if revision in CART_COMPATIBLE_REVISIONS:
         models += (Cart, CartItem)
+    if revision == ORDER_REVISION:
+        models += (Order, OrderConfirmation, OrderItem, OrderEvent)
 
     settings = Settings(
         _env_file=None,

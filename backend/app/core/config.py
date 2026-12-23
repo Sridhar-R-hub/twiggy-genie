@@ -50,6 +50,13 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=60, ge=1, le=1440)
     evaluation_endpoint_enabled: bool = True
 
+    # Simulated order policy. High-value threshold is rupees for compatibility
+    # with .env.example and may only strengthen the mandatory INR 2000 limit.
+    confirmation_expiry_seconds: int = Field(default=300, ge=1, le=900)
+    high_value_order_threshold: int = Field(default=2000, ge=0, le=2000)
+    order_simulation_enabled: bool = True
+    evaluation_order_consent_enabled: bool = False
+
     @field_validator("app_name", "host")
     @classmethod
     def strip_required_text(cls, value: str) -> str:

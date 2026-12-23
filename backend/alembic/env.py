@@ -16,6 +16,10 @@ from backend.app.models import (
     Dish,
     DishAllergen,
     IngestionBatch,
+    Order,
+    OrderConfirmation,
+    OrderEvent,
+    OrderItem,
     Profile,
     ProfileAllergen,
     Restaurant,
@@ -30,7 +34,7 @@ if config.config_file_name is not None:
         disable_existing_loggers=False,
     )
 
-# Explicitly register catalog models for migration discovery.
+# Explicitly register models for migration discovery.
 CATALOG_MODELS = (
     User,
     Profile,
@@ -42,6 +46,10 @@ CATALOG_MODELS = (
     Dish,
     DishAllergen,
     IngestionBatch,
+    Order,
+    OrderConfirmation,
+    OrderEvent,
+    OrderItem,
     Restaurant,
 )
 

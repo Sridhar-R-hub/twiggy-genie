@@ -14,7 +14,7 @@ Under active development.
 
 Backend foundation, dataset ingestion, authentication, intelligent catalog discovery, Guardian discovery safety and SmartRank are implemented and verified. Authenticated restaurant and menu REST APIs are implemented and tested against the isolated PostgreSQL branch (Phase 8).
 
-Phase 9 cart persistence, transactional edits and merchandise revalidation are verified on the isolated PostgreSQL branch. The authenticated REST cart API is verified locally and on isolated PostgreSQL. All 14 dedicated live concurrency cases passed. The explicitly approved main cart migration has committed, and independent read-only main verification confirmed the expected 12 tables, preserved catalog/authentication records, and no schema drift. Order transactions, the MCP server, conversational agent, frontend, end-to-end evaluation and deployment remain pending.
+Phase 9 cart persistence, transactional edits and merchandise revalidation are verified on the isolated PostgreSQL branch. The authenticated REST cart API is verified locally and on isolated PostgreSQL. All 14 dedicated live concurrency cases passed. The explicitly approved main cart migration has committed, and independent read-only main verification confirmed the expected 12 tables, preserved catalog/authentication records, and no schema drift. Phase 10 order transactions and Genie Consent have passed local and isolated PostgreSQL regression. Both databases are verified at order revision `c8f5a3d20b71` with catalog integrity preserved. MCP, conversational agent, frontend, end-to-end evaluation and public deployment remain pending.
 
 ## The Problem
 
@@ -39,11 +39,11 @@ The backend enforces the rules.
 
 | Feature | Purpose |
 |---|---|
-| Genie Guardian | Implemented for discovery and cart edits/revalidation: deterministic dataset-based dietary and declared-allergen enforcement; order enforcement pending |
+| Genie Guardian | Implemented for discovery and cart edits/revalidation: deterministic dataset-based dietary and declared-allergen enforcement; rechecked at order preview and placement |
 | Genie SmartRank | Implemented: adaptive ranking with explainable quality, affordability and speed scores |
 | Genie Optimizer | Planned: budget and preference-aware multi-item meal optimization |
 | Genie Proof | Ranking explanations implemented; complete order/agent evidence planned |
-| Genie Consent | Secure transaction confirmation |
+| Genie Consent | Implemented: expiring quote-bound direct approval, additional high-value approval and atomic single-use checkout |
 | Genie Firewall | Prompt injection resistance |
 | Genie Benchmark | Reproducible evaluation metrics |
 
@@ -549,7 +549,7 @@ Persistent owner-scoped carts, quantity management, server-authoritative integer
 
 The authenticated API provides GET /api/cart, POST /api/cart/items, PATCH and DELETE /api/cart/items/{item_id}, and POST /api/cart/revalidate. Every edit requires the exact cart revision. Revalidation checks catalog metadata and merchandise prices but is not an order quote or permission to place an order.
 
-See [Cart design and verification](docs/CART_DESIGN.md) for contracts, migration safeguards and test commands. The service and REST API have passed isolated PostgreSQL verification. All 14 dedicated live concurrency tests passed. The full isolated authentication/catalog/cart regression passed 88/88 tests. The main cart migration was explicitly approved, committed, and verified at revision `b7e4f2a19c60`; no main customer/cart writes were required. Order preview and confirmation are later milestones.
+See [Cart design and verification](docs/CART_DESIGN.md) for contracts, migration safeguards and test commands. The service and REST API have passed isolated PostgreSQL verification. All 14 dedicated live concurrency tests passed. The full isolated authentication/catalog/cart regression passed 88/88 tests. The main cart migration was explicitly approved, committed, and verified at revision `b7e4f2a19c60`; no main customer/cart writes were required. Order preview and confirmation are implemented in Phase 10 below.
 
 
 ### Phase 9 completed — 2026-12-23
@@ -573,20 +573,50 @@ No agent/MCP end-to-end evaluation or broad production security audit is
 claimed. Live API mutations were exercised on the isolated branch only;
 main migration and read-only inspection/ping were verified separately.
 
-Use the new read-only main verifier after the Phase 9 schema change:
-
-```bat
-python -m backend.scripts.migrate_cart_main verify
-```
+At the Phase 9 checkpoint the cart migration verifier applied; after Phase 10 use the order-aware verifier below. Historical migration commands retain their strict revision gates.
 
 The guarded main upgrade was already applied. Do not rerun it or manually
 downgrade. Historical catalog/authentication-only migration tools keep their
 original revision guards. Retain the pre-cart recovery branch until release
 and recovery retention are deliberately reviewed.
 
-## Next milestone: Phase 10 — Order Engine and Genie Consent
+## Phase 10 — Order Engine and Genie Consent
 
-Implement immutable order pricing and destination snapshots, order preview,
-explicit time-limited confirmation, replay-resistant placement and simulated
-order lifecycle. Cart eligibility and merchandise revalidation alone do not
-authorize order placement.
+The implementation package introduces four order tables, guarded migration
+revision `c8f5a3d20b71`, exact-price simulated order preview, password-confirmed
+approval, independent high-value approval, atomic placement/idempotency,
+persistent order events, history, tracking and cancellation. Checkout reuses
+Guardian and versioned carts. Synthetic evaluation consent is opt-in and
+disabled by default; no real payment or delivery is performed.
+
+### Phase 10 verified checkpoint — 2026-12-23
+
+| Verification | Observed developer result |
+|---|---|
+| Order models, service/API and migration guard tests | 99 passed |
+| Complete local backend regression | 1,366 passed, 149 opt-in skips, 1 existing warning |
+| Combined isolated PostgreSQL regression | 90 passed (includes 2 new live checkout concurrency/replay cases) |
+| Migration | `b7e4f2a19c60` -> `c8f5a3d20b71` on isolated and main |
+| Committed database schema | 16 public tables on both; no Alembic drift |
+| Catalog | All 6,261 rows preserved; baseline SHA-256 unchanged |
+| Authentication, cart and order tables | Empty after isolated test cleanup and at main verification |
+| Pre-order recovery branch | Parent revision and expected catalog counts verified |
+| Main-configured local application | Uvicorn startup and DB manager initialization observed |
+
+Local and focused test counts overlap; the isolated suite is a separate run.
+No successful authenticated main order mutation was exercised. Main health
+and readiness HTTP checks and the Git release checkpoint must be confirmed
+separately; successful startup alone is not evidence of HTTP readiness.
+There is no MCP, frontend, competition evaluation, real payment or dispatch
+verification in this phase.
+
+Use the read-only verifier for the current database revision:
+
+```bat
+python -m backend.scripts.migrate_orders --target main verify
+python -m backend.scripts.migrate_orders --target test verify
+```
+
+Do not rerun the applied upgrade, downgrade automatically or modify the
+recovery branch. See [Order design](docs/ORDER_DESIGN.md) and
+[Phase 10 final check](docs/PHASE10_FINAL_CHECK.md).

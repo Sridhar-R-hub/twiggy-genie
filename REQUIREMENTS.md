@@ -21,7 +21,7 @@ evaluation framework.
 - [x] Dietary preference management
 - [x] Allergen management
 - [x] Default budget management
-- [ ] Per-user data isolation
+- [x] Per-user data isolation (verified backend scope)
 - [x] Evaluation token endpoint
 
 Acceptance criteria:
@@ -32,7 +32,7 @@ Acceptance criteria:
 - User A cannot access User B's cart or orders.
 - Evaluation users are isolated from one another.
 
-Phase 6 and 9 evidence: profile/address/evaluation-user isolation and owner-scoped cart isolation verified; order isolation remains pending. Evaluation token issuance works locally and on the isolated PostgreSQL branch; MCP use and public accessibility remain pending.
+Phase 6 and 9 evidence: profile/address/evaluation-user isolation and owner-scoped cart isolation verified; Phase 10 additionally verifies owner-scoped confirmation and order access in local tests. Evaluation token issuance works locally and on the isolated PostgreSQL branch; MCP use and public accessibility remain pending.
 
 ### M2 — Commerce API (15 points)
 
@@ -49,12 +49,12 @@ Phase 6 and 9 evidence: profile/address/evaluation-user isolation and owner-scop
 - [x] Cart creation and management
 - [x] Quantity updates
 - [x] Item removal
-- [ ] Order preview
-- [ ] Order placement
-- [ ] Order cancellation
-- [ ] Order tracking
+- [x] Order preview
+- [x] Order placement
+- [x] Order cancellation
+- [x] Order tracking
 - [ ] Closed restaurant validation
-- [ ] Order lifecycle simulation
+- [x] Order lifecycle simulation
 
 Acceptance criteria:
 
@@ -66,7 +66,7 @@ Acceptance criteria:
 - Orders follow valid lifecycle transitions.
 - Invalid transitions are rejected.
 
-Phase 7–8 evidence: authenticated restaurant search, details and menu REST endpoints use the official catalog with typed filtering, bounded pagination, availability metadata and delivery estimates. Guardian filters based on authenticated preferences; SmartRank orders eligible results and provides factual explanations. ETA is modeled, not a live traffic guarantee. Search can exclude closed restaurants, but the order-time closed-restaurant acceptance criterion remains incomplete. Phase 9 implements persistent authenticated cart creation, edits, removal, server-authoritative merchandise totals and revalidation; order-time authorization, pricing and lifecycle requirements remain pending.
+Phase 7–8 evidence: authenticated restaurant search, details and menu REST endpoints use the official catalog with typed filtering, bounded pagination, availability metadata and delivery estimates. Guardian filters based on authenticated preferences; SmartRank orders eligible results and provides factual explanations. ETA is modeled, not a live traffic guarantee. Search can exclude closed restaurants, but the order-time closed-restaurant acceptance criterion remains incomplete. Phase 9 implements persistent authenticated cart creation, edits, removal, server-authoritative merchandise totals and revalidation. Phase 10 local tests verify price, safety, approval, lifecycle and owner isolation; isolated PostgreSQL checkout concurrency passes. Closed restaurant validation is enforced through cart revalidation; dedicated order-time closure coverage remains a follow-up.
 
 ### M3 — Authenticated MCP Server (20 points)
 
@@ -178,7 +178,7 @@ Phase 7–8 partial evidence (discovery scope only):
 - [x] Missing or unknown allergen metadata is not presented as an allergen guarantee.
 - [x] Profile-aware menu and search isolation verified on PostgreSQL.
 
-Phase 9 also verifies mandatory Guardian checks when adding or increasing items and whole-cart revalidation after profile/catalog changes. The M5 checklist remains open for full transaction and agent enforcement: checks must run again immediately before order placement. These tests do not certify real-world food safety or demonstrate prompt-injection resistance in an LLM workflow.
+Phase 9 also verifies mandatory Guardian checks when adding or increasing items and whole-cart revalidation after profile/catalog changes. Phase 10 rechecks eligibility immediately before placement and verifies approved quote invalidation for changed data. The M5 checklist remains open for full agent/MCP enforcement. These tests do not certify real-world food safety or demonstrate prompt-injection resistance in an LLM workflow.
 
 ### M6 — Evaluation Framework (10 points)
 
@@ -223,7 +223,7 @@ Acceptance criteria:
 
 ### Genie Guardian
 
-Deterministic dietary and allergen enforcement. Discovery implementation verified; transactional enforcement pending.
+Deterministic dietary and allergen enforcement. Discovery, cart and order transaction enforcement verified within backend test scope; agent/MCP enforcement pending.
 
 ### Genie SmartRank
 
@@ -352,7 +352,23 @@ Do not remove requirements without documenting why.
   recovery branch has the expected parent revision and catalog counts.
 - Main application database connectivity was verified by a ping. No successful
   main authenticated cart write is claimed.
-- Cart merchandise revalidation cannot place or confirm an order. Order
-  preview, explicit confirmation, replay protection, order placement,
-  cancellation, lifecycle simulation, MCP, agent/frontend workflows and
-  competition evaluation remain outstanding.
+- Cart merchandise revalidation cannot place or confirm an order.
+
+## 13. Verified delivery checkpoint — Phase 10
+
+- Order models, preview, direct explicit consent, high-value additional
+  approval, replay-resistant placement, history, tracking and cancellation
+  are implemented and verified in backend tests.
+- 99 focused tests and 1,366 local regression passes (149 opt-in skips,
+  one known dependency warning); counts overlap.
+- All 90 combined isolated PostgreSQL cases passed, including concurrent
+  idempotent checkout and rejection of confirmation replay with distinct keys.
+- Main and isolated databases verified at c8f5a3d20b71, 16 public tables,
+  no schema drift, unchanged 6,261 catalog records and no synthetic records.
+- Main Uvicorn application startup observed; main HTTP smoke and final Git
+  commit are separate checks.
+- MCP, agent/frontend workflows, full safety acceptance including malicious
+  descriptions, official evaluation and public deployment remain outstanding.
+  Tests are backend evidence, not competition scores.
+
+See [final check](docs/PHASE10_FINAL_CHECK.md).
