@@ -14,6 +14,9 @@ EXPECTED_DATABASE = "neondb"
 
 CATALOG_REVISION = "0e6e4822aea2"
 AUTH_REVISION = "a6b0f3d9c2e1"
+CART_REVISION = "b7e4f2a19c60"
+CART_TABLES = {"carts", "cart_items"}
+AUTH_COMPATIBLE_REVISIONS = {AUTH_REVISION, CART_REVISION}
 
 EXPECTED_MANIFEST = "157292f96b333a5c7e8950b25408090bb2c6845dd32eba6281ee2a170690eb7f"
 
@@ -107,7 +110,7 @@ def verify_database() -> None:
 
         revision = revisions[0][0]
 
-        if revision not in {CATALOG_REVISION, AUTH_REVISION}:
+        if revision not in {CATALOG_REVISION, *AUTH_COMPATIBLE_REVISIONS}:
             raise RuntimeError("Unexpected migration revision.")
 
         print(f"Database: {database_name}")
@@ -127,8 +130,10 @@ def verify_database() -> None:
 
         expected_tables = set(EXPECTED_COUNTS) | {"alembic_version"}
 
-        if revision == AUTH_REVISION:
+        if revision in AUTH_COMPATIBLE_REVISIONS:
             expected_tables |= AUTH_TABLES
+        if revision == CART_REVISION:
+            expected_tables |= CART_TABLES
 
         if tables != expected_tables:
             raise RuntimeError("Unexpected database tables.")
@@ -183,6 +188,15 @@ def verify_database() -> None:
                     psycopg.sql.Identifier("public", table)
                 )
 
+                count = connection.execute(query).fetchone()[0]
+                print(f"[PASS] {table}: {count}")
+
+        if revision == CART_REVISION:
+            print("\n--- Cart tables ---")
+            for table in sorted(CART_TABLES):
+                query = psycopg.sql.SQL("SELECT COUNT(*) FROM {}").format(
+                    psycopg.sql.Identifier("public", table)
+                )
                 count = connection.execute(query).fetchone()[0]
                 print(f"[PASS] {table}: {count}")
 

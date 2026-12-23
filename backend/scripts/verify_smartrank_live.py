@@ -32,7 +32,7 @@ from backend.app.services.ranking import (
 from backend.app.services.restaurant_search import search_restaurants
 from backend.scripts.migrate_auth_test import catalog_fingerprint, current_revision
 from backend.scripts.verify_auth_database import (
-    AUTH_REVISION,
+    AUTH_COMPATIBLE_REVISIONS,
     get_test_database_url,
     verify_database,
 )
@@ -346,7 +346,7 @@ def main():
         database_url = get_test_database_url()
         verify_database()
         require(
-            current_revision(database_url) == AUTH_REVISION,
+            current_revision(database_url) in AUTH_COMPATIBLE_REVISIONS,
             "Authentication test schema is not at the approved revision.",
         )
         fingerprint_before = catalog_fingerprint(database_url)

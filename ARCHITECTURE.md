@@ -276,6 +276,7 @@ GET /api/cart
 POST /api/cart/items
 PATCH /api/cart/items/{item_id}
 DELETE /api/cart/items/{item_id}
+POST /api/cart/revalidate (merchandise-only assessment; no order or consent)
 
 Orders:
 
@@ -304,7 +305,7 @@ MCP:
 
 /mcp
 
-Authentication, profile, address, evaluation-token, infrastructure and restaurant discovery endpoints above are implemented as of Phase 8. Cart, order, chat and MCP endpoints remain proposed contracts. The restaurant search alias is callable but intentionally hidden from OpenAPI.
+Authentication, profile, address, evaluation-token, infrastructure, restaurant discovery and cart endpoints above are implemented as of Phase 9. Order, chat and MCP endpoints remain proposed contracts. The restaurant search alias is callable but intentionally hidden from OpenAPI.
 
 ## 6. Agent Decision Workflow
 
@@ -650,6 +651,28 @@ Expected domain errors map to structured HTTP responses: invalid authentication 
 
 Phase 8 introduced no storage changes. Local API tests and 17 live PostgreSQL API cases verified authentication, owned addresses, location precedence, constraints, ranking, pagination, isolation and not-found behavior. Synthetic-account tests ran only on the approved isolated branch and verified cleanup and catalog fingerprint stability. The documentation-only Swagger smoke test did not initialize a database.
 
-## 20. Planned Phase 9 boundary
+## 20. Implemented Phase 9 boundary
 
-Persistent carts will reuse the authenticated user context, catalog repository, Guardian and availability services. Design and verify owner-scoped cart storage, integer-paise pricing, quantities, item uniqueness, versioning, transactional updates and concurrency before implementing order preview or placement. Discovery results must never be accepted as authorization or authoritative client-side order totals. Cart, order, MCP and conversational workflows remain unimplemented at this checkpoint.
+The cart REST layer uses the authenticated owner UUID and shared cart business
+service with Guardian, catalog availability and integer-paise merchandise
+pricing. PostgreSQL stores one active cart per owner, opaque line UUIDs and
+unique dish lines. Quantities are bounded at 1–99, with at most 50 distinct
+lines. Every mutation requires the exact cart identity/version; the owner,
+profile and cart row locks serialize relevant updates. A successful changed
+edit increments the version, while no-op edits preserve it. Removing or
+reducing an ineligible item remains possible. Revalidate uses the same
+transactional read path, effective dietary/allergen constraints and a
+canonical merchandise fingerprint. See [Cart design](docs/CART_DESIGN.md).
+
+The additive cart migration `b7e4f2a19c60` is applied on both the isolated
+test branch and the explicitly approved main database. Main verification
+confirmed 12 expected tables, unchanged existing catalog/authentication rows
+and no schema drift. The 88-case combined isolated integration regression
+includes all 14 dedicated concurrency cases.
+
+The next order milestone must independently calculate authoritative final
+pricing, delivery destination and availability, bind them with the exact
+cart snapshot/version and authenticated identity, require explicit expiring
+single-use confirmation, then consume confirmation and create order/history
+atomically. The current cart snapshot is not consent or a final payable price.
+Order, MCP and conversational workflows remain unimplemented.

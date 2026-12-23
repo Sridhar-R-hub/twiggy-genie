@@ -14,7 +14,7 @@ Under active development.
 
 Backend foundation, dataset ingestion, authentication, intelligent catalog discovery, Guardian discovery safety and SmartRank are implemented and verified. Authenticated restaurant and menu REST APIs are implemented and tested against the isolated PostgreSQL branch (Phase 8).
 
-Persistent carts, order transactions, the MCP server, conversational agent, frontend, end-to-end evaluation and deployment remain pending.
+Phase 9 cart persistence, transactional edits and merchandise revalidation are verified on the isolated PostgreSQL branch. The authenticated REST cart API is verified locally and on isolated PostgreSQL. All 14 dedicated live concurrency cases passed. The explicitly approved main cart migration has committed, and independent read-only main verification confirmed the expected 12 tables, preserved catalog/authentication records, and no schema drift. Order transactions, the MCP server, conversational agent, frontend, end-to-end evaluation and deployment remain pending.
 
 ## The Problem
 
@@ -39,7 +39,7 @@ The backend enforces the rules.
 
 | Feature | Purpose |
 |---|---|
-| Genie Guardian | Implemented for discovery: deterministic dietary and allergen enforcement; cart/order enforcement pending |
+| Genie Guardian | Implemented for discovery and cart edits/revalidation: deterministic dataset-based dietary and declared-allergen enforcement; order enforcement pending |
 | Genie SmartRank | Implemented: adaptive ranking with explainable quality, affordability and speed scores |
 | Genie Optimizer | Planned: budget and preference-aware multi-item meal optimization |
 | Genie Proof | Ranking explanations implemented; complete order/agent evidence planned |
@@ -118,7 +118,7 @@ Required evaluation endpoint: `POST /api/eval/token`
 - [x] Guardian dietary and allergen enforcement for discovery (Phase 7)
 - [x] Adaptive SmartRank and explainable ranking (Phase 7)
 - [x] Authenticated catalog REST API (Phase 8)
-- [ ] Persistent cart management and safety revalidation (Phase 9)
+- [x] Persistent cart management and merchandise revalidation (Phase 9: implemented and verified; main migration applied)
 - [ ] Order preview, confirmation, placement and simulation
 - [ ] Complete transaction safety engine
 - [ ] MCP server
@@ -426,7 +426,7 @@ Read-only main verification: `python -m backend.scripts.verify_auth_main`. Do no
 
 ### Outstanding work
 
-Public signup/login/evaluation rate limits, deployment security, older migration-script compatibility, and successful authenticated requests against main remain unverified or pending. Cart/order isolation and MCP authorization are not implemented. These Phase 6 test results are not end-to-end competition evaluation results.
+At the Phase 6 checkpoint, public signup/login/evaluation rate limits, deployment security, older migration-script compatibility, and successful authenticated requests against main remained unverified or pending. Cart/order isolation and MCP authorization were not yet implemented. See the Phase 9 checkpoint below for subsequent cart isolation verification. These Phase 6 test results are not end-to-end competition evaluation results.
 
 
 ## Intelligent Catalog Discovery (Phase 7)
@@ -543,6 +543,50 @@ python -c "from backend.app.core.config import Settings; from backend.app.main i
 
 Open `http://127.0.0.1:8000/docs` or `http://127.0.0.1:8000/openapi.json`. Stop with Ctrl+C. Authenticated catalog requests require a real configured database and token; this smoke test validates documentation only.
 
-## Next Milestone: Phase 9 — Intelligent Cart
+## Phase 9 — Intelligent Cart
 
-Planned: persistent owner-scoped carts, item and quantity management, server-authoritative integer-paise totals, Guardian revalidation, availability checks, transactional concurrency and cart versioning. Cart correctness is a prerequisite for order preview and confirmation. No cart or order endpoint is claimed implemented by Phase 8.
+Persistent owner-scoped carts, quantity management, server-authoritative integer-paise merchandise totals, Guardian revalidation, availability checks and cart versioning use the shared transactional cart service.
+
+The authenticated API provides GET /api/cart, POST /api/cart/items, PATCH and DELETE /api/cart/items/{item_id}, and POST /api/cart/revalidate. Every edit requires the exact cart revision. Revalidation checks catalog metadata and merchandise prices but is not an order quote or permission to place an order.
+
+See [Cart design and verification](docs/CART_DESIGN.md) for contracts, migration safeguards and test commands. The service and REST API have passed isolated PostgreSQL verification. All 14 dedicated live concurrency tests passed. The full isolated authentication/catalog/cart regression passed 88/88 tests. The main cart migration was explicitly approved, committed, and verified at revision `b7e4f2a19c60`; no main customer/cart writes were required. Order preview and confirmation are later milestones.
+
+
+### Phase 9 completed — 2026-12-23
+
+| Verification | Observed developer result |
+|---|---|
+| Windows backend regression | 1,266 passed, 147 opt-in skipped, 1 warning |
+| Combined isolated PostgreSQL integration | 88 passed in 215.98 seconds |
+| Dedicated cart concurrency suite | 14 passed in 74.72 seconds (included in the 88) |
+| Main cart migration | `a6b0f3d9c2e1` -> `b7e4f2a19c60`, committed |
+| Main committed schema | 12 expected public tables; no Alembic drift |
+| Catalog integrity | All 6,261 records preserved; baseline SHA-256 matched |
+| Main auth and cart records | All six tables empty at the deployment checkpoint |
+| Application database connection | Successful ping |
+| Recovery branch | Pre-cart revision and expected catalog counts verified |
+
+The warning is the existing Starlette TestClient dependency deprecation.
+The passed local tests and the opt-in suite are separate runs; the 14
+concurrency cases are a subset of the 88 live cases, not additional tests.
+No agent/MCP end-to-end evaluation or broad production security audit is
+claimed. Live API mutations were exercised on the isolated branch only;
+main migration and read-only inspection/ping were verified separately.
+
+Use the new read-only main verifier after the Phase 9 schema change:
+
+```bat
+python -m backend.scripts.migrate_cart_main verify
+```
+
+The guarded main upgrade was already applied. Do not rerun it or manually
+downgrade. Historical catalog/authentication-only migration tools keep their
+original revision guards. Retain the pre-cart recovery branch until release
+and recovery retention are deliberately reviewed.
+
+## Next milestone: Phase 10 — Order Engine and Genie Consent
+
+Implement immutable order pricing and destination snapshots, order preview,
+explicit time-limited confirmation, replay-resistant placement and simulated
+order lifecycle. Cart eligibility and merchandise revalidation alone do not
+authorize order placement.

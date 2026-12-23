@@ -13,6 +13,8 @@ from backend.app.db.session import DatabaseManager
 from backend.app.main import create_app
 from backend.app.models import (
     Address,
+    Cart,
+    CartItem,
     Profile,
     ProfileAllergen,
     User,
@@ -22,7 +24,8 @@ from backend.scripts.migrate_auth_test import (
     current_revision,
 )
 from backend.scripts.verify_auth_database import (
-    AUTH_REVISION,
+    AUTH_COMPATIBLE_REVISIONS,
+    CART_REVISION,
     get_test_database_url,
     verify_database,
 )
@@ -39,11 +42,16 @@ def auth_test_database() -> Iterator[DatabaseManager]:
 
     verify_database()
 
-    if current_revision(database_url) != AUTH_REVISION:
+    revision = current_revision(database_url)
+    if revision not in AUTH_COMPATIBLE_REVISIONS:
         pytest.fail(
             "Authentication migration has not been applied.",
             pytrace=False,
         )
+
+    models = (User, Profile, Address, ProfileAllergen)
+    if revision == CART_REVISION:
+        models += (Cart, CartItem)
 
     settings = Settings(
         _env_file=None,
@@ -67,17 +75,12 @@ def auth_test_database() -> Iterator[DatabaseManager]:
             )
 
         with database.session() as session:
-            for model in (
-                User,
-                Profile,
-                Address,
-                ProfileAllergen,
-            ):
+            for model in models:
                 count = session.scalar(select(func.count()).select_from(model))
 
                 if count != 0:
                     pytest.fail(
-                        "Authentication test tables must be empty.",
+                        "Authentication/cart test tables must be empty.",
                         pytrace=False,
                     )
 
@@ -85,6 +88,9 @@ def auth_test_database() -> Iterator[DatabaseManager]:
 
         yield database
 
+        assert current_revision(database_url) == revision, (
+            "Revision changed during tests."
+        )
         fingerprint_after = catalog_fingerprint(database_url)
 
         assert fingerprint_before == fingerprint_after, (
@@ -92,12 +98,7 @@ def auth_test_database() -> Iterator[DatabaseManager]:
         )
 
         with database.session() as session:
-            for model in (
-                User,
-                Profile,
-                Address,
-                ProfileAllergen,
-            ):
+            for model in models:
                 count = session.scalar(select(func.count()).select_from(model))
 
                 assert count == 0, f"Test records remain in {model.__tablename__}."

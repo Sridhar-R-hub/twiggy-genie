@@ -1,6 +1,6 @@
 # Proposed PostgreSQL Database Design
 
-**Status:** architecture proposal only. This document does not create database objects, install drivers, or claim that persistence is implemented. No PostgreSQL tables exist as a result of Phase 5.2.
+**Status:** historical Phase 5.2 design proposal. It does not create database objects or represent the exact current schema. Catalog, authentication and versioned cart persistence are now implemented through Phase 9, with main and isolated PostgreSQL at revision `b7e4f2a19c60`. See [Cart design and verified checkpoints](CART_DESIGN.md) for the actual cart contract. Order and later tables below remain proposals.
 
 ## Evidence versus proposal
 
@@ -15,7 +15,7 @@
 
 ### Proposed application design
 
-All tables, constraints and transaction behaviors below are recommendations for the future SQLAlchemy 2 / Alembic implementation against PostgreSQL using Psycopg 3. They are not verified application behavior.
+The recommendations below are retained as the original SQLAlchemy 2 / Alembic design proposal. Use the implemented models, migration revisions and Phase 9 evidence for current behavior; the future order design is not yet implemented or verified.
 
 ## Design principles
 

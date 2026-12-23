@@ -244,7 +244,7 @@ Use an appropriate private reporting channel.
 
 This document defines implemented and planned security controls.
 
-Phase 6 verified Argon2id, JWT signature/expiry/issuer/audience checks, inactive-user rejection, profile and address ownership, isolated evaluation accounts, transactional profile updates and default-address uniqueness. Cross-user cart/order checks remain pending. Local environment files are Git-ignored; this is not a comprehensive repository secret audit. Public endpoint rate limiting, least-privilege deployment roles, request limits and HTTPS deployment remain pending. The evaluation token is an ordinary user access token, not an administrative token. No MCP authorization is claimed yet. Phase 7–8 implement food safety enforcement for catalog discovery, not cart/order execution.
+Phase 6 verified Argon2id, JWT signature/expiry/issuer/audience checks, inactive-user rejection, profile and address ownership, isolated evaluation accounts, transactional profile updates and default-address uniqueness. Cross-user cart checks were verified subsequently in Phase 9; cross-user order checks remain pending. Local environment files are Git-ignored; this is not a comprehensive repository secret audit. Public endpoint rate limiting, least-privilege deployment roles, request limits and HTTPS deployment remain pending. The evaluation token is an ordinary user access token, not an administrative token. No MCP authorization is claimed yet. Phases 7–8 implement food safety enforcement for catalog discovery. Phase 9 extends Guardian to cart edits and revalidation, not order placement.
 
 Controls must not be described as implemented or
 verified until the corresponding code and tests exist.
@@ -269,8 +269,40 @@ of truth for mandatory requirements.
 
 The live Guardian suite passed 15 tests; the live catalog API suite passed 17 tests. Local catalog API tests passed 49 cases. The test suites verify defined discovery behavior and are not a complete security audit. No production account or catalog write was required for Phases 7–8.
 
-Discovery must not accept client-supplied identity, arbitrary raw coordinates or authoritative transaction prices. The client can select an owned address or supported city; a default address from another city is ignored for coordinates. A restaurant detail view or eligible menu item is not proof that an order can be placed. All future cart mutations and ordering must revalidate current restrictions, catalog validity, availability, ownership and server-side pricing.
+Discovery must not accept client-supplied identity, arbitrary raw coordinates or authoritative transaction prices. The client can select an owned address or supported city; a default address from another city is ignored for coordinates. A restaurant detail view or eligible menu item is not proof that an order can be placed. The Phase 9 cart service revalidates current restrictions, catalog validity, availability, ownership and server-side pricing for additions/increases and whole-cart assessment. Future ordering must independently revalidate these facts before placement.
 
 Food safety results are based on the official dataset's declared properties. Cross-contamination, recipe changes and unrecorded ingredients are not established by the data. Do not represent filtered results as medically guaranteed allergen-free food.
 
-Outstanding controls include full cart/order resource isolation, price manipulation resistance, order confirmation and replay protection, transaction concurrency, prompt injection protection through MCP and the agent, public authentication/evaluation abuse controls, production least-privilege roles, request limits and HTTPS deployment. Public evaluation token creation must remain compatible with legitimate competition evaluation but requires abuse mitigation before broad exposure.
+Outstanding controls include order resource isolation, final order-price manipulation resistance, order confirmation and replay protection, order transaction concurrency, prompt injection protection through MCP and the agent, public authentication/evaluation abuse controls, production least-privilege roles, request limits and HTTPS deployment. Public evaluation token creation must remain compatible with legitimate competition evaluation but requires abuse mitigation before broad exposure.
+
+
+## 17. Cart service security verification (Phase 9)
+
+| Verified control | Scope |
+|---|---|
+| Authenticated owner binding | Every cart endpoint derives identity from a verified active user; clients cannot supply ownership |
+| Revision and line ownership | Foreign/stale cart revisions conflict; foreign or missing item UUIDs with a valid revision return the same not-found response |
+| Server-authoritative integer paise | Cart line pricing comes only from the current catalog; extraneous client prices are rejected |
+| Current Guardian checks | Adding/increasing an ineligible dish is blocked; assessment rechecks all lines; reduction/removal of a blocked item is allowed |
+| Strict cart preconditions | Typed bounded quantities, exact version and cart ID, invalid fields rejected, no-op revision preservation |
+| Transaction isolation | Owner/profile/cart row locking and PostgreSQL constraints prevent tested first-add races, stale edits, lost updates and duplicate lines |
+| Commit boundary | Changes/results reported only after successful transaction; injected rollback and lock release tested |
+| Assessment scope | Versioned merchandise digest detects changed relevant catalog/profile state; not an approval token or final order quote |
+| Migration safety | Explicit main approval, recovery branch, target checks, atomic DDL, catalog/auth preservation and independent committed-state verification |
+
+Phase 9 developer evidence: 1,266 local passes (147 opt-in skips), 88 combined
+isolated PostgreSQL integration passes, including 14 concurrency cases.
+No synthetic records remained on the isolated branch. The main migration
+committed at `b7e4f2a19c60`, with 12 expected public tables, all 6,261 original
+catalog records preserved, unchanged authentication state and no schema drift.
+Main service connectivity was verified; main authenticated cart mutations
+were not exercised.
+
+The scope is cart operations on the tested application paths and data, not
+a penetration test or guarantee against arbitrary future direct SQL writers.
+Allergy checks remain based on dataset declarations. Orders require
+independent authoritative pricing, fresh destination and safety checks,
+authenticated user-bound expiring single-use confirmation, atomic replay
+resistance and valid lifecycle transitions. Public abuse controls, production
+least-privilege deployment, MCP/agent authorization and prompt injection
+defenses remain outstanding.

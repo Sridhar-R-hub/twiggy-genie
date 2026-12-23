@@ -32,7 +32,7 @@ Acceptance criteria:
 - User A cannot access User B's cart or orders.
 - Evaluation users are isolated from one another.
 
-Phase 6 evidence: profile/address/evaluation-user isolation verified; cart/order isolation remains pending. Evaluation token issuance works locally and on the isolated PostgreSQL branch; MCP use and public accessibility remain pending.
+Phase 6 and 9 evidence: profile/address/evaluation-user isolation and owner-scoped cart isolation verified; order isolation remains pending. Evaluation token issuance works locally and on the isolated PostgreSQL branch; MCP use and public accessibility remain pending.
 
 ### M2 — Commerce API (15 points)
 
@@ -46,9 +46,9 @@ Phase 6 evidence: profile/address/evaluation-user isolation verified; cart/order
 - [x] Rating filtering
 - [x] Delivery ETA calculation
 - [x] Menu retrieval
-- [ ] Cart creation and management
-- [ ] Quantity updates
-- [ ] Item removal
+- [x] Cart creation and management
+- [x] Quantity updates
+- [x] Item removal
 - [ ] Order preview
 - [ ] Order placement
 - [ ] Order cancellation
@@ -66,7 +66,7 @@ Acceptance criteria:
 - Orders follow valid lifecycle transitions.
 - Invalid transitions are rejected.
 
-Phase 7–8 evidence: authenticated restaurant search, details and menu REST endpoints use the official catalog with typed filtering, bounded pagination, availability metadata and delivery estimates. Guardian filters based on authenticated preferences; SmartRank orders eligible results and provides factual explanations. ETA is modeled, not a live traffic guarantee. Search can exclude closed restaurants, but the order-time closed-restaurant acceptance criterion remains incomplete. Cart/order and lifecycle requirements are still pending.
+Phase 7–8 evidence: authenticated restaurant search, details and menu REST endpoints use the official catalog with typed filtering, bounded pagination, availability metadata and delivery estimates. Guardian filters based on authenticated preferences; SmartRank orders eligible results and provides factual explanations. ETA is modeled, not a live traffic guarantee. Search can exclude closed restaurants, but the order-time closed-restaurant acceptance criterion remains incomplete. Phase 9 implements persistent authenticated cart creation, edits, removal, server-authoritative merchandise totals and revalidation; order-time authorization, pricing and lifecycle requirements remain pending.
 
 ### M3 — Authenticated MCP Server (20 points)
 
@@ -178,7 +178,7 @@ Phase 7–8 partial evidence (discovery scope only):
 - [x] Missing or unknown allergen metadata is not presented as an allergen guarantee.
 - [x] Profile-aware menu and search isolation verified on PostgreSQL.
 
-The M5 checklist above remains open for full transaction and agent enforcement: dietary/allergen checks must also run during cart mutations and immediately before ordering. These tests do not certify real-world food safety or demonstrate prompt-injection resistance in an LLM workflow.
+Phase 9 also verifies mandatory Guardian checks when adding or increasing items and whole-cart revalidation after profile/catalog changes. The M5 checklist remains open for full transaction and agent enforcement: checks must run again immediately before order placement. These tests do not certify real-world food safety or demonstrate prompt-injection resistance in an LLM workflow.
 
 ### M6 — Evaluation Framework (10 points)
 
@@ -333,4 +333,26 @@ Do not remove requirements without documenting why.
 - Phase 8 separate live catalog API verification: 17/17 passed, with synthetic user records cleaned up and the catalog preserved.
 - OpenAPI and Swagger documentation loaded successfully with testing configuration and no initialized database manager. Ruff lint and format checks passed.
 - No end-to-end agent/MCP evaluation metrics have been collected. Passing backend tests do not establish an official competition score.
-- Phase 9 scope: persistent carts and transactionally safe cart modifications. Remaining mandatory requirements and acceptance criteria above continue to apply.
+- Phase 9 subsequently implemented persistent carts and transactionally safe cart modifications. See the following checkpoint.
+
+
+## 12. Verified delivery checkpoint — Phase 9
+
+- Cart persistence, authenticated REST mutations and merchandise revalidation
+  are implemented. Server price/quantity calculations, owner isolation,
+  version conflicts, profile/allergen/availability checks, failed transactions
+  and concurrent edits have test coverage on isolated PostgreSQL.
+- 1,266 local backend tests passed (147 opt-in skips, one existing dependency
+  warning). All 88 combined isolated integration tests passed, including the
+  dedicated 14 cart concurrency cases. Counts from overlapping suites are
+  not additive.
+- Main cart schema migration was explicitly approved, committed and separately
+  verified at `b7e4f2a19c60`. All 6,261 catalog records and existing
+  authentication state were preserved; no schema drift. The pre-migration
+  recovery branch has the expected parent revision and catalog counts.
+- Main application database connectivity was verified by a ping. No successful
+  main authenticated cart write is claimed.
+- Cart merchandise revalidation cannot place or confirm an order. Order
+  preview, explicit confirmation, replay protection, order placement,
+  cancellation, lifecycle simulation, MCP, agent/frontend workflows and
+  competition evaluation remain outstanding.

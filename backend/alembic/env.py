@@ -4,13 +4,15 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import create_engine, pool
-from sqlalchemy.engine import URL, make_url
+from sqlalchemy.engine import URL, Connection, make_url
 
 from backend.app.core.config import get_settings
 from backend.app.db.base import Base
 from backend.app.models import (
     Address,
     Allergen,
+    Cart,
+    CartItem,
     Dish,
     DishAllergen,
     IngestionBatch,
@@ -35,6 +37,8 @@ CATALOG_MODELS = (
     ProfileAllergen,
     Address,
     Allergen,
+    Cart,
+    CartItem,
     Dish,
     DishAllergen,
     IngestionBatch,
@@ -84,8 +88,31 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def migrate_connection(connection: Connection) -> None:
+    """Run Alembic using the supplied connection and transaction boundary."""
+    context.configure(
+        connection=connection,
+        target_metadata=target_metadata,
+        compare_type=True,
+        compare_server_default=True,
+        transactional_ddl=True,
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
 def run_migrations_online() -> None:
-    """Execute migrations using a dedicated database connection."""
+    """Use a guarded external transaction or the existing standalone path."""
+    external = config.attributes.get("connection")
+    if external is not None:
+        if (
+            not isinstance(external, Connection)
+            or external.dialect.name != "postgresql"
+            or not external.in_transaction()
+        ):
+            raise RuntimeError("A live PostgreSQL transaction is required.")
+        migrate_connection(external)
+        return
 
     settings = get_settings()
 
@@ -101,16 +128,7 @@ def run_migrations_online() -> None:
 
     try:
         with connectable.connect() as connection:
-            context.configure(
-                connection=connection,
-                target_metadata=target_metadata,
-                compare_type=True,
-                compare_server_default=True,
-                transactional_ddl=True,
-            )
-
-            with context.begin_transaction():
-                context.run_migrations()
+            migrate_connection(connection)
 
     finally:
         connectable.dispose()
