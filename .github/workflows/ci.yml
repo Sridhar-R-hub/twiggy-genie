@@ -11,6 +11,8 @@ jobs:
     env:
       RUN_POSTGRES_INTEGRATION: "0"
       RUN_AUTH_POSTGRES_INTEGRATION: "0"
+      # The competition dataset is intentionally excluded from Git.
+      ALLOW_MISSING_OFFICIAL_DATASET: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

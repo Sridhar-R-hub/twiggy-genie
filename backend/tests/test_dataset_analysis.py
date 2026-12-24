@@ -1,12 +1,22 @@
 """Tests for dataset summaries, heuristic detection and report output."""
 
 import json
+import os
+from pathlib import Path
+
+import pytest
 
 from backend.app.datasets.analysis import (
     analyze_intents,
     render_markdown,
     scan_suspicious_text,
 )
+from backend.app.datasets.discovery import (
+    DatasetDiscoveryError,
+    DatasetFiles,
+    discover_dataset,
+)
+from backend.app.datasets.validation import load_json
 from backend.scripts.inspect_dataset import build_report, main, write_reports
 from backend.tests.dataset_fixtures import DISH, INTENT, RESTAURANT, write_bundle
 
@@ -73,11 +83,48 @@ def test_intent_expectation_occurrence_counts_include_non_boolean_values() -> No
     assert report["explicit_expectation_true_counts"]["no_allergen"] == 0
 
 
-def test_official_intent_expectation_counts_and_diet_gap() -> None:
-    from backend.app.datasets.discovery import discover_dataset
-    from backend.app.datasets.validation import load_json
+def _discover_official_dataset(project_root: Path) -> DatasetFiles:
+    """Allow a source-only checkout to omit the private dataset explicitly."""
+    raw_root = project_root / "data" / "raw"
+    if os.getenv("ALLOW_MISSING_OFFICIAL_DATASET") == "1" and not raw_root.exists():
+        pytest.skip("Official dataset excluded from source-only CI checkout.")
 
-    dataset = discover_dataset()
+    return discover_dataset(project_root=project_root)
+
+
+def test_official_dataset_is_required_by_default(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("ALLOW_MISSING_OFFICIAL_DATASET", raising=False)
+
+    with pytest.raises(DatasetDiscoveryError, match="Raw dataset directory"):
+        _discover_official_dataset(tmp_path)
+
+
+def test_source_only_ci_can_skip_absent_official_data(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("ALLOW_MISSING_OFFICIAL_DATASET", "1")
+
+    with pytest.raises(pytest.skip.Exception, match="Official dataset excluded"):
+        _discover_official_dataset(tmp_path)
+
+
+def test_source_only_ci_does_not_skip_incomplete_data(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("ALLOW_MISSING_OFFICIAL_DATASET", "1")
+    partial = tmp_path / "data" / "raw" / "partial"
+    partial.mkdir(parents=True)
+    (partial / "intents.json").write_text("[]", encoding="utf-8")
+
+    with pytest.raises(DatasetDiscoveryError, match="No complete dataset"):
+        _discover_official_dataset(tmp_path)
+
+
+def test_source_only_ci_still_loads_available_data(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("ALLOW_MISSING_OFFICIAL_DATASET", "1")
+    bundle = write_bundle(tmp_path / "data" / "raw" / "bundle")
+
+    assert _discover_official_dataset(tmp_path) == bundle
+
+
+def test_official_intent_expectation_counts_and_diet_gap() -> None:
+    dataset = _discover_official_dataset(Path(__file__).resolve().parents[2])
     official_intents = load_json(dataset.files["intents.json"])
     report = analyze_intents(official_intents)
 
