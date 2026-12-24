@@ -8,7 +8,7 @@ from sqlalchemy.engine import make_url
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
-EXPECTED_HOST = "ep-holy-dew-bi0kiy7s.c-5.ap-southeast-1.aws.neon.tech"
+EXPECTED_HOST = "ep-frosty-rain-bibzq96o.c-5.ap-southeast-1.aws.neon.tech"
 
 EXPECTED_DATABASE = "neondb"
 

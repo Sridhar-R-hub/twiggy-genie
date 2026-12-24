@@ -14,7 +14,7 @@ Under active development.
 
 Backend foundation, dataset ingestion, authentication, intelligent catalog discovery, Guardian discovery safety and SmartRank are implemented and verified. Authenticated restaurant and menu REST APIs are implemented and tested against the isolated PostgreSQL branch (Phase 8).
 
-Phase 9 cart persistence, transactional edits and merchandise revalidation are verified on the isolated PostgreSQL branch. The authenticated REST cart API is verified locally and on isolated PostgreSQL. All 14 dedicated live concurrency cases passed. The explicitly approved main cart migration has committed, and independent read-only main verification confirmed the expected 12 tables, preserved catalog/authentication records, and no schema drift. Phase 10 order transactions and Genie Consent have passed local and isolated PostgreSQL regression. Both databases are verified at order revision `c8f5a3d20b71` with catalog integrity preserved. MCP, conversational agent, frontend, end-to-end evaluation and public deployment remain pending.
+Phase 9 cart persistence, transactional edits and merchandise revalidation are verified on the isolated PostgreSQL branch. The authenticated REST cart API is verified locally and on isolated PostgreSQL. All 14 dedicated live concurrency cases passed. The explicitly approved main cart migration has committed, and independent read-only main verification confirmed the expected 12 tables, preserved catalog/authentication records, and no schema drift. Phase 10 order transactions and Genie Consent have passed local and isolated PostgreSQL regression. Both databases are verified at order revision `c8f5a3d20b71` with catalog integrity preserved. Phase 11 supplies the authenticated MCP implementation; its transport tests pass in the development workspace. Full commerce regression and isolated PostgreSQL MCP verification remain pending, as do the conversational agent, frontend, end-to-end evaluation and public deployment.
 
 ## The Problem
 
@@ -90,7 +90,7 @@ flowchart TD
 - [ ] track_order
 - [ ] cancel_order
 
-Planned MCP endpoint: `/mcp`
+Implemented MCP endpoint: `/mcp` (final integration verification pending).
 
 Required evaluation endpoint: `POST /api/eval/token`
 
@@ -121,7 +121,7 @@ Required evaluation endpoint: `POST /api/eval/token`
 - [x] Persistent cart management and merchandise revalidation (Phase 9: implemented and verified; main migration applied)
 - [ ] Order preview, confirmation, placement and simulation
 - [ ] Complete transaction safety engine
-- [ ] MCP server
+- [ ] MCP server (implementation supplied; final integration verification pending)
 - [ ] Genie conversational agent
 - [ ] Frontend
 - [ ] Evaluation framework
@@ -620,3 +620,43 @@ python -m backend.scripts.migrate_orders --target test verify
 Do not rerun the applied upgrade, downgrade automatically or modify the
 recovery branch. See [Order design](docs/ORDER_DESIGN.md) and
 [Phase 10 final check](docs/PHASE10_FINAL_CHECK.md).
+
+## Phase 11 — Authenticated MCP gateway
+
+The official MCP Python SDK provides a stateless Streamable HTTP endpoint
+at `/mcp` with all eight required tools. Every request checks a bearer
+token and active user. Shared catalog, Guardian, SmartRank, cart and order
+services continue to enforce business rules and owner isolation. Order
+approval stays outside MCP at the direct REST approval endpoint. Order
+tool responses omit the exact delivery address, label and address ID.
+No database schema changes are required.
+
+Seven transport tests passed in the package-authoring environment,
+including an official MCP client over loopback HTTP and concurrent
+synthetic identity isolation. Real JWT/ORM and isolated PostgreSQL MCP
+tests are supplied; run them in the project environment before declaring
+the milestone verified. See [MCP design](docs/MCP_DESIGN.md) and
+[Phase 11 final check](docs/PHASE11_FINAL_CHECK.md).
+
+## Phases 12–14 — Genie agent, web client and evaluation candidate
+
+The source overlay adds an authenticated, bounded Gemini orchestration API,
+actual MCP tool traces, a Next.js chat/cart/order interface and explicit quote
+approval, plus an isolated evaluation runner and private report dashboard.
+No new database schema is required. Developer-observed full local backend
+(1,404 passed), isolated PostgreSQL (92 passed), frontend build and the
+original responsive-login browser smoke test passed. The Neon connection
+issue was resolved. The latest focused recovery suite passed 29 tests
+and 53 subtests. These checkpoint counts overlap other historical suites.
+
+Phase 15 records real isolated Gemini/MCP traces with bounded requests,
+checkpoint/resume, model attribution and a circuit breaker. As of the latest
+observed run, 10 of 40 cases were attempted, seven completed, three were
+deferred; Gemini 3.5 Flash-Lite completed case 10. No diet or allergen
+violations were observed among 31 inspected menu rows. This does not establish
+task success or all-dataset safety.
+
+See [final release and submission guide](docs/RELEASE_GUIDE.md) for the
+consolidated verification, Git publication, independent trace review,
+deployment configuration and remaining acceptance gates. Historical
+instructions are retained in [consolidated final check](docs/GENIE_FINAL_CHECK.md).

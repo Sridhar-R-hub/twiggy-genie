@@ -78,7 +78,7 @@ Transport:
 
 Streamable HTTP
 
-Required tools:
+Required tools (all eight implemented in Phase 11 source; boxes remain open until integration verification):
 
 - [ ] search_restaurants
 - [ ] get_menu
@@ -372,3 +372,43 @@ Do not remove requirements without documenting why.
   Tests are backend evidence, not competition scores.
 
 See [final check](docs/PHASE10_FINAL_CHECK.md).
+
+## 14. Phase 11 implementation checkpoint
+
+- Official MCP SDK Streamable HTTP, explicit bearer authentication and
+  typed input/output contracts for all eight required tool names supplied.
+- Shared backend discovery, food restrictions, cart versioning and order
+  workflows; consent cannot be issued by a tool.
+- Seven standalone transport tests passed, including official MCP client
+  interoperability on actual loopback HTTP with synthetic identities.
+- Local ORM/JWT and live PostgreSQL verification cases supplied, pending
+  execution in the developer's full environment.
+- No OAuth discovery, public endpoint, natural-language agent or end-to-end
+  competition evaluation is claimed. No official milestone score is claimed.
+
+See [Phase 11 verification](docs/PHASE11_FINAL_CHECK.md).
+
+## Phases 12–14 candidate acceptance
+
+- Verify authenticated model tool traces and model write isolation.
+- Verify responsive chat, preferences, real cart, exact quote approval and
+  simulated tracking in the Next.js client.
+- Validate actual sample intent traces on the isolated test database.
+- Measure returned menu rows and observed dietary/allergen violations without
+  treating stream completion as task success.
+- Full backend, browser, real model and PostgreSQL evidence remains required.
+  See [consolidated verification](docs/GENIE_FINAL_CHECK.md).
+
+
+## Final release candidate checkpoint
+
+The developer verified 1,404 local backend passes (151 opt-in skips), all
+92 isolated PostgreSQL integration passes, the Next.js production build and
+the original browser login smoke. The latest focused AI recovery suite passed
+29 tests and 53 subtests. Main and isolated order schema verification passed.
+The current live evaluation has seven complete streams out of 40 requested;
+three deferred failures and 30 not attempted. Actual intent-success and cost
+are not yet measured. Deployment/public HTTPS, final Git publication,
+new browser contract tests and CI execution remain release gates.
+
+See [final release guide](docs/RELEASE_GUIDE.md) for current procedures.

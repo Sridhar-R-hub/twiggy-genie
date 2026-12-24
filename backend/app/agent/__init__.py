@@ -1,1 +1,1 @@
-"""Conversational agent integration will be added in a later phase."""
+"""Gemini orchestration over the authenticated MCP gateway."""

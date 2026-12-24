@@ -306,7 +306,7 @@ MCP:
 
 /mcp
 
-Authentication, profile, address, evaluation-token, infrastructure, restaurant discovery, cart and order endpoints above are implemented through Phase 10. Chat and MCP endpoints remain proposed contracts. The restaurant search alias is callable but intentionally hidden from OpenAPI.
+Authentication, profile, address, evaluation-token, infrastructure, restaurant discovery, cart and order endpoints above are implemented through Phase 10. Phase 11 implements the MCP endpoint; chat remains a proposed contract. The restaurant search alias is callable but intentionally hidden from OpenAPI.
 
 ## 6. Agent Decision Workflow
 
@@ -583,7 +583,7 @@ At the Phase 6 checkpoint, commerce services, MCP, agent, simulator and frontend
 
 ## 18. Implemented catalog discovery (Phase 7)
 
-The catalog service layer is shared by restaurant search, menu retrieval and future interfaces; MCP is not yet implemented.
+The catalog service layer is shared by restaurant search, menu retrieval and, in Phase 11, the MCP gateway.
 
 ```mermaid
 flowchart TD
@@ -695,3 +695,47 @@ prevent duplicate placement. Tracking/list reads advance persistent
 simulated events; cancellation is allowed before preparation. No real payment
 or dispatch occurs. See [order design](docs/ORDER_DESIGN.md) and
 [final check](docs/PHASE10_FINAL_CHECK.md). The developer reported 1,366 local regression passes and 90 isolated PostgreSQL passes. Both databases were migrated and read-only verified at c8f5a3d20b71 with 16 tables, unchanged catalog fingerprint and no schema drift. Main server startup succeeded; HTTP readiness and Git checkpoint remain separate checks.
+
+## Phase 11 — Authenticated MCP transport
+
+```mermaid
+flowchart LR
+  Client[MCP client] --> Boundary[POST /mcp]
+  Boundary --> Auth[Host, origin and bearer validation]
+  Auth --> SDK[Official MCP SDK]
+  SDK --> Tools[Typed tool allowlist]
+  Tools --> Catalog[Protected catalog]
+  Tools --> Cart[Versioned cart]
+  Tools --> Orders[Order engine]
+  Human[Direct user consent] --> Approval[REST approval]
+  Approval --> Orders
+  Catalog --> DB[(PostgreSQL)]
+  Cart --> DB
+  Orders --> DB
+```
+
+The FastAPI lifespan starts and stops a stateless SDK session manager.
+Each HTTP request carries its own verified identity; no process-global
+current user or reusable authenticated MCP session is maintained. Tool
+arguments and results use the existing domain contracts, with bounded
+JSON processing and explicit input/output schemas. Synchronous database
+operations run in worker threads; each tool gets a fresh database session
+and rechecks active identity. Writes reuse existing transactional service
+boundaries. No MCP-specific tables or migration are needed. The gateway
+uses JSON responses; GET streaming and DELETE session termination are
+not supported. The simulation may advance order events on tracking.
+
+See [MCP design](docs/MCP_DESIGN.md) for tool mappings, transport,
+consent, configuration and remaining deployment/evaluation work.
+
+## Genie chat integration candidate (Phases 12–14)
+
+Next.js sends bearer-authenticated chat messages to `/api/genie/chat`.
+The backend uses bounded Gemini function calling and an official MCP client
+over the existing ASGI Streamable HTTP gateway. Only discovery/cart reads,
+simulated tracking and proposals are available to the model. Real write actions
+are explicit UI actions through `/api/genie/action`, with direct REST
+version-checked cart edits and password-backed exact quote approval.
+NDJSON emits actual tool activity and final message. The isolated intent
+evaluation runner captures actual traces and menu audit observations.
+See [final verification](docs/GENIE_FINAL_CHECK.md).

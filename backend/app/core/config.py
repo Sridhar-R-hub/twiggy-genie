@@ -50,6 +50,26 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = Field(default=60, ge=1, le=1440)
     evaluation_endpoint_enabled: bool = True
 
+    # Gemini is optional so REST and MCP remain usable without an AI key.
+    ai_provider: Literal["gemini"] = "gemini"
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str | None = Field(
+        default=None,
+        pattern=r"^(?:models/)?gemini-[A-Za-z0-9._-]{1,120}$",
+        max_length=128,
+    )
+    mcp_max_tool_calls: int = Field(default=12, ge=1, le=20)
+    genie_turn_timeout_seconds: int = Field(default=90, ge=15, le=180)
+
+    # Explicit MCP transport allowlists (no wildcard or forwarded-host trust).
+    mcp_enabled: bool = True
+    mcp_allowed_hosts: list[str] = Field(
+        default_factory=lambda: ["127.0.0.1:8000", "localhost:8000"]
+    )
+    mcp_allowed_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000", "http://127.0.0.1:3000"]
+    )
+
     # Simulated order policy. High-value threshold is rupees for compatibility
     # with .env.example and may only strengthen the mandatory INR 2000 limit.
     confirmation_expiry_seconds: int = Field(default=300, ge=1, le=900)
@@ -65,6 +85,41 @@ class Settings(BaseSettings):
         if not normalized:
             raise ValueError("must not be empty")
         return normalized
+
+    @field_validator("mcp_allowed_hosts")
+    @classmethod
+    def validate_mcp_hosts(cls, hosts: list[str]) -> list[str]:
+        """Permit exact ASCII host[:port] authorities only."""
+        if not hosts:
+            raise ValueError("MCP requires at least one allowed host.")
+        for host in hosts:
+            try:
+                parsed = urlsplit("//" + host)
+                port = parsed.port
+                hostname = parsed.hostname
+            except ValueError as exc:
+                raise ValueError("Invalid MCP host.") from exc
+            if (
+                not host.isascii()
+                or not hostname
+                or any(c.isspace() for c in host)
+                or any(c in host for c in "*/@?#\\%")
+                or parsed.netloc != host
+                or parsed.path
+                or parsed.username is not None
+                or parsed.password is not None
+                or port == 0
+                or host.endswith(":")
+            ):
+                raise ValueError("MCP hosts must be exact host[:port] authorities.")
+        return list(dict.fromkeys(hosts))
+
+    @field_validator("mcp_allowed_origins")
+    @classmethod
+    def validate_mcp_origins(cls, origins: list[str]) -> list[str]:
+        if any(not origin.isascii() or "*" in origin for origin in origins):
+            raise ValueError("MCP origins must be explicit ASCII origins.")
+        return cls.validate_cors_origins(origins)
 
     @field_validator("cors_origins")
     @classmethod

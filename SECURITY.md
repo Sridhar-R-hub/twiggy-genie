@@ -329,3 +329,44 @@ receive a separately redacted view. SQL checks alone do not guarantee
 business semantics against direct SQL modifications. Rate limiting,
 deployment roles, retention, HTTPS, agent authorization and prompt-injection
 defenses are still outstanding. The developer's 99 focused tests, 1,366-test local regression and 90-case isolated PostgreSQL regression passed. The live tests verified concurrent idempotent checkout and rejection of distinct retry keys for a consumed confirmation. Main and isolated schemas were verified at the order revision after migration. These results are not a broad security audit or proof of positive authenticated order requests on main.
+
+## Phase 11 — MCP boundary
+
+Every MCP HTTP request checks exact allowed hosts and browser origins,
+one bearer header, the signed access token's issuer/audience/use/expiry
+and an active database identity. Tools recheck active identity and do not
+accept a caller-provided user ID. The transport rejects oversized, malformed
+or unsupported JSON-RPC requests and avoids reflecting sensitive input in
+application errors. Tool outputs use typed contracts; exact delivery address,
+label and address ID are excluded from checkout/tracking tool output.
+Passwords, approval tools, raw SQL and administrative tools are absent.
+An already-approved exact quote is required for simulated order placement.
+The existing opt-in synthetic evaluation consent is not proof of human
+authorization and must remain disabled in ordinary use.
+
+Catalog text remains untrusted data; backend checks must never be replaced
+by model obedience. This does not establish LLM prompt-injection resistance.
+The endpoint is bearer-authenticated, not an OAuth discovery implementation.
+Public HTTPS, abuse/rate limits, ingress/proxy policy, token revocation,
+least-privilege production roles, data retention and agent permission UX
+remain deployment work. Tool annotation hints do not enforce authorization.
+The future agent's MCP_MAX_TOOL_CALLS setting is not a server rate limiter.
+Never include secrets in URLs or tool arguments; configure ingress logging
+to avoid credential/body collection.
+
+Seven synthetic transport tests passed in the package-authoring environment.
+Run the provided real JWT/ORM and isolated PostgreSQL tests before release.
+
+## Genie conversational surface
+
+Gemini API keys stay in backend environment settings and an HTTP header.
+Passwords are never part of the model or MCP checkout payload. User-provided
+conversation history and tool text are untrusted; the model cannot dispatch
+cart or order writes. Exact backend quote authorization remains mandatory.
+Model/tool calls, request size and turn time are bounded. Authentication,
+profile enforcement and ownership are reevaluated at the actual MCP gateway.
+Returned model text is rendered as text, not HTML. Chat requests do send their
+text and relevant tool results to Gemini; do not submit confidential material.
+Natural language constraint extraction is probabilistic; Guardian enforces
+saved profile restrictions. Public deployment still requires rate limiting,
+TLS, dependency audit, monitoring and explicit approval.

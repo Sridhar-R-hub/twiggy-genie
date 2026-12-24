@@ -55,3 +55,10 @@ Desktop.ini
 # Private/local competition dataset and generated reports
 /data/raw/
 /data/reports/
+
+# Local migration review and temporary source review exports
+/auth_migration_review.sql
+/cart_migration_review.sql
+/order_migration_review.sql
+/orders_migration_review.sql
+/smartrank_integration_source.txt

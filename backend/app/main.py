@@ -9,12 +9,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Route
 
 from backend.app.api.routes import router as api_router
 from backend.app.core.config import Settings, get_settings
 from backend.app.core.exceptions import ApplicationError
 from backend.app.core.logging import configure_logging
 from backend.app.db.session import DatabaseManager
+from backend.app.mcp.commerce import CommerceTools, tool_definitions
+from backend.app.mcp.gateway import MCPGateway
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +39,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     application.state.db = DatabaseManager(app_settings)
                     logger.info("Database manager initialized")
 
-            yield
+            async with gateway.run():
+                yield
 
         finally:
             if application.state.db is not None:
@@ -55,13 +59,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         debug=False,
     )
     application.state.settings = app_settings
+    commerce = CommerceTools(
+        app_settings, lambda: getattr(application.state, "db", None)
+    )
+    gateway = MCPGateway(
+        authenticate=commerce.authenticate,
+        dispatch=commerce.dispatch,
+        tools=tool_definitions(),
+        allowed_hosts=app_settings.mcp_allowed_hosts,
+        allowed_origins=app_settings.mcp_allowed_origins,
+        enabled=app_settings.mcp_enabled,
+        version=app_settings.app_version,
+    )
 
     application.add_middleware(
         CORSMiddleware,
         allow_origins=app_settings.cors_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "MCP-Protocol-Version",
+            "Mcp-Session-Id",
+        ],
     )
 
     @application.exception_handler(ApplicationError)
@@ -123,6 +144,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     application.include_router(api_router)
+    # Exact ASGI route; no REST catch-all and no redirect to a trailing slash.
+    application.router.routes.append(Route("/mcp", endpoint=gateway))
     return application
 
 
