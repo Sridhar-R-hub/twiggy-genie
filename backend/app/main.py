@@ -15,6 +15,7 @@ from backend.app.api.routes import router as api_router
 from backend.app.core.config import Settings, get_settings
 from backend.app.core.exceptions import ApplicationError
 from backend.app.core.logging import configure_logging
+from backend.app.core.public_guard import ModelBudget, PublicGuard
 from backend.app.db.session import DatabaseManager
 from backend.app.mcp.commerce import CommerceTools, tool_definitions
 from backend.app.mcp.gateway import MCPGateway
@@ -71,6 +72,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         enabled=app_settings.mcp_enabled,
         version=app_settings.app_version,
     )
+
+    application.state.public_model_budget = None
+    if app_settings.app_env == "production":
+        application.state.public_model_budget = ModelBudget(
+            app_settings.public_model_calls_per_minute,
+            app_settings.public_model_calls_per_day,
+        )
+        # CORS must wrap the guard so browsers can read its 429/413 responses.
+        application.add_middleware(PublicGuard)
 
     application.add_middleware(
         CORSMiddleware,

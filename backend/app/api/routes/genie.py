@@ -52,13 +52,18 @@ async def chat(payload: ChatRequest, request: Request, user: CurrentUser):
         settings.gemini_model,
     )
 
+    generate = provider.generate
+    budget = getattr(request.app.state, "public_model_budget", None)
+    if budget is not None:
+        generate = budget.wrap(generate)
+
     async def events() -> AsyncIterator[bytes]:
         async for event in stream_turn(
             request.app,
             authorization,
             host,
             payload.messages,
-            provider.generate,
+            generate,
             settings.mcp_max_tool_calls,
             settings.genie_turn_timeout_seconds,
         ):

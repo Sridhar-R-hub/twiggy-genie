@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     )
     mcp_max_tool_calls: int = Field(default=12, ge=1, le=20)
     genie_turn_timeout_seconds: int = Field(default=90, ge=15, le=180)
+    # Per-process outbound model attempt limits in production only.
+    public_model_calls_per_minute: int = Field(default=10, ge=1, le=120)
+    public_model_calls_per_day: int = Field(default=60, ge=1, le=10000)
 
     # Explicit MCP transport allowlists (no wildcard or forwarded-host trust).
     mcp_enabled: bool = True
