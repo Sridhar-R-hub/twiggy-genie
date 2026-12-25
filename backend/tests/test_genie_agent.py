@@ -4,6 +4,7 @@ import unittest
 
 from pydantic import ValidationError
 
+from backend.app.agent.answer_safety import ALLERGY_NOTE, NEUTRAL_ANSWER
 from backend.app.agent.contracts import ActionRequest, ChatMessage, ChatRequest
 from backend.app.agent.mcp_client import connected_mcp, tool_call
 from backend.app.agent.orchestrator import run_turn
@@ -90,6 +91,23 @@ class TestGenieAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls[1][1]["diet"], "veg")
         self.assertEqual(calls[1][1]["exclude_allergens"], ["peanut", "soy"])
         self.assertFalse(any(e["type"] == "suggestion" for e in events))
+
+    async def test_allergy_answer_guard_preserves_tool_result_and_completion(self):
+        events, calls, _ = await self.collect(
+            [
+                model_call(
+                    "get_menu",
+                    {"restaurant_id": "R001", "exclude_allergens": ["peanut"]},
+                ),
+                {"role": "model", "parts": [{"text": "The dish is peanut-free."}]},
+            ]
+        )
+        self.assertEqual(len(calls), 1)
+        result = next(e for e in events if e["type"] == "tool_result")
+        self.assertEqual(result["result"]["data"]["items"][0]["id"], "D001")
+        answer = next(e for e in events if e["type"] == "message")
+        self.assertEqual(answer["text"], NEUTRAL_ANSWER + "\n\n" + ALLERGY_NOTE)
+        self.assertEqual(events[-1], {"type": "done", "tool_calls": 1})
 
     async def test_invalid_args_limit_and_signature(self):
         first = model_call("search_restaurants", {"limit": 100})

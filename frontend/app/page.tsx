@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Card, Badge } from "../components/ui";
+import { ChatText } from "../components/chat-text";
 import { api, action, money, paise, streamChat } from "../lib/api";
 import type { Address, Cart, ChatEvent, Dish, Message, Order, Profile, Quote, Restaurant } from "../lib/api";
 
@@ -316,7 +317,7 @@ export default function Home() {
         <h3>Your Genie</h3><Button className="outline" disabled={busy} onClick={() => { setMessages([]); setEvents([]); setRestaurants([]); setDishes([]); setMenuFilters({}); setInput(""); }}>New conversation</Button>
         <div className="divider" />
         <h4>Preferences</h4>
-        <div className="chips"><Badge>{profile?.diet || "Diet not set"}</Badge>{profile?.allergens.map(a => <Badge key={a}>No {a}</Badge>)}</div>
+        <div className="chips"><Badge>{profile?.diet || "Diet not set"}</Badge>{profile?.allergens.map(a => <Badge key={a}>Exclude {a.replaceAll("_", " ")}</Badge>)}</div>
         <p className="muted">Budget: {money(profile?.default_budget_paise)}</p>
         <h4>Delivery</h4>
         <p className="muted">{addresses.find(a => a.is_default)?.label || "No default address"}</p>
@@ -325,7 +326,7 @@ export default function Home() {
         <Button className="outline" disabled={busy} onClick={loadOrders}>Order history</Button>
         {orders.map(o => <button key={o.id} className="order-link" disabled={busy} onClick={() => track(o.id)}><span>{o.id.slice(0, 8)}</span><Badge>{o.status.replaceAll("_", " ")}</Badge></button>)}
         <a href="/evaluation" target="_blank" rel="noreferrer">Evaluation dashboard</a>
-        <p className="footnote">Catalog allergy checks are not a cross-contamination guarantee.</p>
+        <p className="footnote">Catalog declarations do not verify ingredient absence or cross-contact.</p>
       </aside>
       <main className="chat">
         {profileOpen && <Card className="settings">
@@ -350,7 +351,7 @@ export default function Home() {
           <p>Tell Genie what you're craving, your budget, and what you want to avoid.</p>
           <div className="prompt-grid">{PROMPTS.map(prompt => <button className="prompt" disabled={busy} onClick={() => send(prompt)} key={prompt}>{prompt}<span>↗</span></button>)}</div>
         </div>}
-        <div className="conversation" aria-live="polite">{messages.map((m, index) => <article className={"message " + m.role} key={index}><span className="message-label">{m.role === "user" ? "You" : "Genie"}</span><p>{m.text}</p></article>)}</div>
+        <div className="conversation" aria-live="polite">{messages.map((m, index) => <article className={"message " + m.role} key={index}><span className="message-label">{m.role === "user" ? "You" : "Genie"}</span><p>{m.role === "user" ? m.text : <ChatText text={m.text} />}</p></article>)}</div>
         {status && <div role="status" className="thinking"><span className="pulse" />{status}</div>}
         {events.some(e => e.type === "tool_start") && <details className="trace" open><summary>Tool activity</summary>
           {events.map((event, index) => event.type === "tool_start" ? <p key={index}>↳ {event.name.replaceAll("_", " ")} · requested</p> :
@@ -363,7 +364,7 @@ export default function Home() {
           {restaurants.map(r => <Card key={r.id}><div className="section-head"><Badge>{r.availability.is_open ? "Open" : "Closed"}</Badge><span>★ {r.rating}</span></div><h3>{r.name}</h3><p className="muted">{r.city} · {r.cuisine}</p><p>From {money(r.min_matching_price_paise)}{r.delivery_estimate ? " · " + r.delivery_estimate.eta_minutes + " min est." : ""}</p>
           {r.ranking?.reasons.slice(0,2).map(reason => <p className="reason" key={reason}>{reason}</p>)}<Button className="outline" disabled={busy} onClick={() => showMenu(r.id)}>View menu</Button></Card>)}
         </div></section>}
-        {dishes.length > 0 && <section><h3>Matching meals</h3><div className="result-grid">
+        {dishes.length > 0 && <section><h3>Matching meals</h3><p className="muted">Allergens shown are catalog declarations, not verified ingredient absence. Confirm with the restaurant if you have an allergy.</p><div className="result-grid">
           {dishes.map(d => <Card key={d.id}><div className="section-head"><Badge>{d.veg_type}</Badge><span>★ {d.rating}</span></div><h3>{d.name}</h3><p>{money(d.price_paise)} · {d.delivery_estimate?.eta_minutes || d.prep_minutes} min {d.delivery_estimate ? "est." : "prep"}</p>
             <p className="muted">Spice {d.spice_level} · {d.allergen_metadata_status === "unknown" ? "Allergens unknown" : d.allergens.length ? "Declared: " + d.allergens.join(", ") : "No declared allergens"}</p>
             <Button className="outline" disabled={busy || !cart} onClick={() => addDish(d, 1)}>Add one</Button></Card>)}

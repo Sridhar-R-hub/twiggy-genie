@@ -5,6 +5,7 @@ import math
 from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 
+from backend.app.agent.answer_safety import protect_answer
 from backend.app.agent.contracts import ChatMessage
 from backend.app.agent.provider import AgentError
 
@@ -20,7 +21,10 @@ SYSTEM = (
     "Search first, then read an actual restaurant menu before recommending dishes. "
     "A dish price is not the checkout total; fees must be checked at preview. "
     "Never invent numbers, identifiers or delivery times. "
-    "Delivery estimates and declared allergens are not real-world guarantees. "
+    "Delivery estimates are not real-world guarantees. Never describe a meal as "
+    "allergen-free, peanut-free, free of an allergen or safe for an allergy. "
+    "Report only actual catalog declarations, distinguish unknown metadata, "
+    "and say exclusions do not verify ingredient absence or cross-contact. "
     "For an explicit dish request, get current menu, then suggest_add. A suggestion "
     "is not a cart edit; the user must click the action. For checkout tell the user "
     "to review the cart, set a total budget, preview and directly approve the quote. "
@@ -218,6 +222,9 @@ async def run_turn(
         }
         for msg in messages
     ]
+    latest_request = next(
+        (msg.text for msg in reversed(messages) if msg.role == "user"), ""
+    )
     seen_dishes: dict[str, dict] = {}
     active_filters: dict = {}
     used = 0
@@ -242,7 +249,14 @@ async def run_turn(
             ).strip()
             if not text:
                 raise AgentError("Gemini did not return an answer.")
-            yield {"type": "message", "text": text[:8000]}
+            yield {
+                "type": "message",
+                "text": protect_answer(
+                    text,
+                    latest_request,
+                    excludes_allergens=bool(active_filters.get("exclude_allergens")),
+                ),
+            }
             yield {"type": "done", "tool_calls": used}
             return
 

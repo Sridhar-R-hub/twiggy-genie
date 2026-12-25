@@ -82,7 +82,7 @@ test("review, explicit two-stage approval and order tracking", async ({ page }) 
         { type: "tool_start", name: "get_menu" },
         { type: "tool_result", name: "get_menu", arguments: { diet: "veg" },
           result: { ok: true, data: { items: [dish] } } },
-        { type: "message", text: "Review the matching meal." },
+        { type: "message", text: "Review the **matching meal**. <img src=x onerror=alert(1)>" },
         { type: "done", tool_calls: 1 },
       ];
       await route.fulfill({ status: 200, headers, contentType: "application/x-ndjson",
@@ -133,6 +133,9 @@ test("review, explicit two-stage approval and order tracking", async ({ page }) 
   await page.getByLabel("Message Genie").fill("Find a vegetarian meal");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Tool activity")).toBeVisible();
+  await expect(page.locator(".message strong")).toHaveText("matching meal");
+  await expect(page.locator(".message").filter({ hasText: "<img src=x onerror=alert(1)>" })).toBeVisible();
+  await expect(page.locator(".message img")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: dish.name })).toBeVisible();
   await page.getByRole("button", { name: "Add one" }).click();
   await expect(page.getByRole("button", { name: "Preview order" })).toBeEnabled();
